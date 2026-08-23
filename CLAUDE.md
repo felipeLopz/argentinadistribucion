@@ -2,7 +2,7 @@
 
 > Archivo de memoria entre sesiones. Leelo al retomar el proyecto para saber
 > todo lo necesario sin re-explicar. **Actualizalo al terminar cada sesión con
-> cambios relevantes** (ver sección 10).
+> cambios relevantes** (ver sección 11).
 
 ---
 
@@ -57,7 +57,7 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 
 | Ruta | Para qué sirve |
 |---|---|
-| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig`, `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), `packPrecios` (promo por cantidad), `sustantivoPack`, `cartName`, `sinStock`, `badges`, `precioAnterior`. |
+| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig` (incluye **`vendedores`**: los dos WhatsApp, ver sección 9), `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), `packPrecios` (promo por cantidad), `sustantivoPack`, `cartName`, `sinStock`, `badges`, `precioAnterior`. |
 | `src/lib/promos.ts` | **Lógica pura de badges y ofertas**: `resolverPromo()`, la cadena de prioridad, el cálculo del ahorro, `UMBRAL_URGENCIA` y `admitePromocion()` (la regla que excluye a los vapers). Ver sección 6. |
 | `src/hooks/use-promocion.ts` | **De dónde salen** los datos promocionales. Hoy, del catálogo. **Es la única costura a cambiar** para editarlos desde el panel. |
 | `src/lib/filtros.ts` | **Lógica pura de los filtros**, sin React ni base: `Filtros`, `FILTROS_VACIOS`, `ORDENES`, `aplicarFiltros`, `coincideBusqueda`, `hayFiltrosActivos`, `rangoDePrecios`, `diagnosticarVacio`, la **agrupación por categoría** (`correspondeAgrupar` / `agruparPorCategoria`), el ida y vuelta con la URL (`serializarFiltros` / `parsearFiltros`) y el **interruptor `CATEGORIAS_PROXIMAMENTE`** (ver sección 5). **Es el punto de extensión para filtros nuevos.** |
@@ -112,7 +112,8 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `SinFoto` | **Placeholder** de los productos sin imagen. 3 tamaños (`sm`/`md`/`lg`) para carrito, card y modal. |
 | `ProductModal` | Vista rápida: opciones, stock, cantidad, promo por cantidad. |
 | `CartPanel` | Panel lateral del carrito. |
-| `ContactSection`, `Footer`, `ScrollToTop`, `categories` | Contacto, pie (con links de categoría que activan el chip), botón "volver arriba", e iconos/títulos por categoría. |
+| `ElegirWhatsApp` | **Popover para elegir a cuál de los dos WhatsApp escribir.** Lo usan el hero, la card y el modal (dos veces). El checkout **NO** lo usa: ver sección 9. |
+| `ContactSection`, `Footer`, `ScrollToTop`, `categories` | Contacto (con los dos números), pie (con links de categoría que activan el chip), botón "volver arriba", e iconos/títulos por categoría. |
 
 **Eliminados** (no reintroducir): `ProductGrid.tsx` (una sección por categoría) y
 `SearchEmptyState.tsx` (estado vacío sólo de búsqueda). Los reemplazan `Catalogo`
@@ -277,7 +278,8 @@ banda pegada, y es **imposible que corte el producto**.
 - **NO tocar sin cuidado** (es la conversión de la venta):
   - La lógica del carrito → `src/lib/cart-context.tsx`.
   - La **generación del mensaje de WhatsApp del checkout** → función `confirmar()` en
-    `src/app/carrito/page.tsx`.
+    `src/app/carrito/page.tsx`. Al sumar el segundo número se tocó **una sola línea**
+    (a qué link abre); el mensaje quedó idéntico. Ver sección 9.
 - **Patrón para promos con precio raro** (escalonado, combos, etc.): **el carrito NO
   entiende de promos**; solo hace `precio × cantidad`. El precio se resuelve *antes*
   y el ítem entra ya armado. Es lo que hace la Silicone Case: el pack entra con
@@ -1044,7 +1046,68 @@ AS (VALUES ...)` con esos pares.
 - **Los productos con `sinStock` no aparecen en el panel** (no tienen casilleros) y las
   escrituras sobre ellos se rechazan. Es a propósito: están siempre disponibles.
 
-## 9. Cómo correr el proyecto
+## 9. Los dos WhatsApp
+
+Atienden **dos personas**, y en **todos** los puntos donde se abre WhatsApp el
+visitante elige a cuál escribirle, identificados por nombre.
+
+| Persona | Número | Link |
+|---|---|---|
+| **Luciana** | 2617085062 | `https://wa.me/5492617085062` |
+| **Jere** | 2615079703 | `https://wa.me/5492615079703` |
+
+**Viven en un solo lugar**: `contactConfig.vendedores`, en `products.ts`. Ningún
+componente escribe un número a mano.
+
+⚠️ **El link se DERIVA del número** con la función `vendedor()`, no se escribe
+aparte. Así es imposible que el número que se muestra y el que abre el chat queden
+distintos — que es el error más caro posible acá, porque no falla: manda al cliente
+a un chat equivocado sin que nadie se entere.
+
+⚠️ **El ORDEN importa**: `vendedores[0]` es el que sale **preseleccionado en el
+checkout**. Hoy es Luciana, que era el único número del sitio. Si algún día se dan
+vuelta, cambia a dónde van los pedidos de quien no toca el selector.
+
+**Cómo se elige, según el lugar**
+
+| Dónde | Cómo |
+|---|---|
+| Hero ("Consultar por promos") | popover `ElegirWhatsApp` |
+| Card ("Consultar") | popover, **hacia arriba** |
+| Modal ("Consultar por WhatsApp") | popover |
+| Modal (aviso de tope del pack) | popover, **hacia arriba** |
+| **Checkout ("Confirmar compra")** | **selector inline, preseleccionado** |
+| Pantalla de "pedido enviado" | hereda el elegido en el checkout |
+| Contacto y Footer | los dos números listados, sin elegir nada |
+
+**Por qué dos mecanismos y no uno solo**
+
+- En las **consultas** el botón convive con otros CTA (Ver productos, Agregar al
+  carrito). Duplicarlo sumaría un tercer y cuarto botón compitiendo por la atención.
+  El popover mantiene **un solo botón** y muestra los nombres recién al tocarlo.
+- En el **checkout** eso sería exactamente lo que no hay que hacer: un toque más
+  justo cuando se cierra la venta. Ahí la elección va **inline y ya respondida**, con
+  el mismo estilo de chips que "Horario", así se lee como un campo más del formulario
+  y no como un paso nuevo. **Sigue siendo un solo click para terminar**, y quien no
+  toca nada termina en el mismo número de siempre.
+
+### ⚠️ El mensaje del pedido NO cambió: sólo cambia a quién se le manda
+
+En `confirmar()` lo único que se tocó es el link del `window.open`. El array que arma
+el mensaje quedó **idéntico carácter por carácter** (27 líneas, 882 caracteres). Se
+verificó ejecutando la versión vieja y la nueva con el mismo pedido: **mismo SHA-256,
+637 bytes**, y las dos URLs finales difieren **sólo** en el número.
+
+**No reestructurar `confirmar()` para "acomodar" el vendedor.** El destinatario es un
+dato de una línea; el mensaje es lo que nunca falló.
+
+⚠️ **La elección NO se recuerda entre secciones**, a propósito. Consultar a Jere
+desde el hero no cambia el default del checkout. Guardar esa preferencia obligaría a
+un contexto nuevo o a `localStorage`, y leerlo en el primer render rompería la
+hidratación — el mismo problema que ya está documentado para los filtros (sección 5).
+Si alguna vez molesta, es una decisión aparte y hay que resolver la hidratación.
+
+## 10. Cómo correr el proyecto
 
 - **Local (Windows)**:
   ```
@@ -1067,7 +1130,7 @@ AS (VALUES ...)` con esos pares.
 - **Deploy**: `git push origin main` dispara el **deploy automático en Vercel**.
   Repo: `github.com/felipeLopz/argentinadistribucion`, rama `main`.
 
-## 10. Mantenimiento de este archivo
+## 11. Mantenimiento de este archivo
 
 **Actualizá este `CLAUDE.md` al terminar cada sesión con cambios relevantes**
 (marcá pendientes como hechos, agregá decisiones nuevas), para que sirva de contexto

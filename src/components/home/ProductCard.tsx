@@ -3,7 +3,8 @@
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { Clock, MessageCircle } from "lucide-react";
-import { contactConfig, type Product } from "@/lib/products";
+import { type Product } from "@/lib/products";
+import ElegirWhatsApp from "./ElegirWhatsApp";
 import { useStock } from "@/lib/stock-context";
 import { llevaStock } from "@/lib/stock-config";
 import SinFoto from "./SinFoto";
@@ -154,17 +155,20 @@ export function ProductCard({
             promo={promo}
           />
         ) : (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              const msg = encodeURIComponent(`Hola! Quiero consultar sobre: ${product.name}`);
-              window.open(`${contactConfig.whatsappLink}?text=${msg}`, "_blank", "noopener,noreferrer");
-            }}
-            className="mt-auto flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-[14px] font-bold text-white transition hover:-translate-y-px hover:brightness-110"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Consultar
-          </button>
+          /* El panel se abre HACIA ARRIBA: este botón es lo último de la
+             card, así que desplegarlo hacia abajo lo dejaría cortado. Y
+             corta la propagación porque la card entera abre el modal. */
+          <div className="mt-auto">
+            <ElegirWhatsApp
+              mensaje={`Hola! Quiero consultar sobre: ${product.name}`}
+              hacia="arriba"
+              detenerPropagacion
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-[14px] font-bold text-white transition hover:-translate-y-px hover:brightness-110"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Consultar
+            </ElegirWhatsApp>
+          </div>
         )}
       </div>
     </motion.div>

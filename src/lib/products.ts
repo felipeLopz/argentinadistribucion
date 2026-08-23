@@ -431,9 +431,36 @@ export const CATEGORIAS = [
 /* ──────────────────────────────────────────────
    Configuración de contacto
    ────────────────────────────────────────────── */
+/* ──────────────────────────────────────────────
+   Los dos WhatsApp del negocio
+
+   Atienden dos personas. En TODOS los puntos donde se abre WhatsApp el
+   visitante elige a cuál escribir, identificados por nombre.
+
+   ⚠️ El link se DERIVA del número, no se escribe a mano: así es imposible
+   que el número que se muestra y el que abre el chat queden distintos.
+   `549` es el prefijo de Argentina para celulares.
+
+   El ORDEN importa: el primero es el que sale preseleccionado en el
+   checkout. Hoy es Luciana, que era el único número del sitio, así que
+   quien no toca nada termina donde terminaba antes.
+   ────────────────────────────────────────────── */
+export interface Vendedor {
+  nombre: string;
+  /** Como se muestra en pantalla. */
+  whatsapp: string;
+  /** Derivado del anterior. No escribirlo a mano. */
+  whatsappLink: string;
+}
+
+const vendedor = (nombre: string, whatsapp: string): Vendedor => ({
+  nombre,
+  whatsapp,
+  whatsappLink: `https://wa.me/549${whatsapp}`,
+});
+
 export const contactConfig = {
-  whatsapp: "2617085062",
-  whatsappLink: "https://wa.me/5492617085062",
+  vendedores: [vendedor("Luciana", "2617085062"), vendedor("Jere", "2615079703")] as Vendedor[],
   email: "Lucianagargantini0@gmail.com",
   emailLink: "mailto:Lucianagargantini0@gmail.com",
   shippingNote: "Realizamos envíos a toda Argentina.",

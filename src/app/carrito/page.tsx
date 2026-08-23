@@ -48,6 +48,19 @@ export default function CarritoPage() {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [enviado, setEnviado] = useState(false);
 
+  /* ─── A quién se le manda el pedido ───
+     Atienden dos personas. Acá la elección va PRESELECCIONADA e inline, no
+     detrás de un paso extra como en las consultas: este es el momento de
+     cerrar la venta y cada toque de más es gente que abandona.
+
+     Arranca en `vendedores[0]` (Luciana), que era el único número del
+     sitio: quien no toca el selector termina exactamente donde terminaba
+     antes, con un solo click, igual que siempre.
+
+     ⚠️ Esto NO cambia el mensaje del pedido: sólo a qué número se abre.
+     Ver `confirmar()`. */
+  const [vendedor, setVendedor] = useState(contactConfig.vendedores[0]);
+
   const validar = (): boolean => {
     const e: Record<string, string> = {};
     if (items.length === 0) e.vacio = "El carrito está vacío";
@@ -94,8 +107,10 @@ export default function CarritoPage() {
       .filter(Boolean)
       .join("\n");
 
+    /* ⚠️ Lo ÚNICO que cambió al sumar el segundo número: a qué link se
+       abre. El `msg` de arriba se arma exactamente igual que siempre. */
     window.open(
-      `${contactConfig.whatsappLink}?text=${encodeURIComponent(msg)}`,
+      `${vendedor.whatsappLink}?text=${encodeURIComponent(msg)}`,
       "_blank",
       "noopener,noreferrer"
     );
@@ -425,15 +440,43 @@ export default function CarritoPage() {
                       </fieldset>
                     </div>
 
+                    {/* A quién se le manda. Va preseleccionado y con el
+                        mismo estilo de chips que "Horario", así se lee
+                        como un campo más del formulario y no como un paso
+                        nuevo. Sigue siendo UN solo click para terminar. */}
+                    <fieldset className="mt-6 m-0 min-w-0 border-0 p-0">
+                      <legend className="mb-1.5 flex items-center gap-2 p-0 text-sm font-semibold text-[var(--ink)]">
+                        <MessageCircle className="h-4 w-4 text-[var(--mut)]" />
+                        ¿A quién le mandás el pedido?
+                      </legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {contactConfig.vendedores.map((v) => (
+                          <button
+                            key={v.whatsapp}
+                            onClick={() => setVendedor(v)}
+                            aria-pressed={vendedor.whatsapp === v.whatsapp}
+                            className={`rounded-xl border-2 px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                              vendedor.whatsapp === v.whatsapp
+                                ? "border-[var(--blue-l)] bg-gradient-to-br from-[var(--blue-l)] to-[var(--blue)] text-[#1c1c1e] shadow-md"
+                                : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60 hover:bg-white/[0.04]"
+                            }`}
+                          >
+                            {v.nombre}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+
                     <button
                       onClick={confirmar}
-                      className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[var(--blue-l)] to-[var(--blue)] text-base font-bold text-[#1c1c1e] shadow-lg transition hover:-translate-y-px hover:brightness-110 cursor-pointer"
+                      className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-br from-[var(--blue-l)] to-[var(--blue)] text-base font-bold text-[#1c1c1e] shadow-lg transition hover:-translate-y-px hover:brightness-110 cursor-pointer"
                     >
                       <MessageCircle className="h-5 w-5" />
                       Confirmar compra por WhatsApp
                     </button>
                     <p className="mt-3 text-center text-[11px] text-[var(--mut)]">
-                      Se abrirá WhatsApp con todos los productos del carrito para coordinar el pago y la entrega.
+                      Se abrirá el WhatsApp de {vendedor.nombre} con todos los productos del carrito
+                      para coordinar el pago y la entrega.
                     </p>
                   </div>
                 </div>
@@ -466,14 +509,17 @@ export default function CarritoPage() {
                   <ArrowLeft className="h-4 w-4" />
                   Volver a la tienda
                 </Link>
+                {/* Al MISMO vendedor al que se le mandó el pedido: el
+                    estado sobrevive a `clearCart()`, así que seguir la
+                    conversación no manda a la persona equivocada. */}
                 <a
-                  href={`${contactConfig.whatsappLink}?text=${encodeURIComponent("Hola! Acabo de hacer un pedido. Quería confirmar el estado.")}`}
+                  href={`${vendedor.whatsappLink}?text=${encodeURIComponent("Hola! Acabo de hacer un pedido. Quería confirmar el estado.")}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[#25a35a] px-6 py-3.5 text-sm font-semibold text-white shadow-lg transition hover:-translate-y-px hover:brightness-110"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  Abrir WhatsApp
+                  Abrir WhatsApp de {vendedor.nombre}
                 </a>
               </div>
             </motion.div>

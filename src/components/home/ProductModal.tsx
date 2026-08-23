@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, MessageCircle, ShoppingCart, Check, Star, Truck, Ban, Package, AlertTriangle, Tag } from "lucide-react";
-import { contactConfig, imagenDeOpciones, type Product } from "@/lib/products";
+import { imagenDeOpciones, type Product } from "@/lib/products";
+import ElegirWhatsApp from "./ElegirWhatsApp";
 import { useCart } from "@/lib/cart-context";
 import { useStock } from "@/lib/stock-context";
 import { esGrupoDeStock, gruposDeStock, llevaStock } from "@/lib/stock-config";
@@ -182,20 +183,20 @@ export default function ProductModal({
     setTimeout(() => setAgregado(false), 2000);
   };
 
-  const consultarWhatsApp = () => {
-    /* En la promo la variante ya dice cuántas unidades son ("3 fundas"),
-       así que no se repite el "x3". */
-    const msg = esPromoPack
-      ? `Hola! Quiero consultar sobre: ${product!.name} — ${variante} — $${subtotal.toLocaleString("es-AR")}`
-      : `Hola! Quiero consultar sobre: ${product!.name}${variante ? ` - ${variante}` : ""} — x${cantidad} — $${subtotal.toLocaleString("es-AR")}`;
-    window.open(`${contactConfig.whatsappLink}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-  };
+  /* Los mensajes se ARMAN acá y los manda `ElegirWhatsApp`, que es el que
+     sabe a qué número abrir. El texto no cambió al sumar el segundo
+     número: lo único que se movió es quién dispara el `window.open`. */
+
+  /* En la promo la variante ya dice cuántas unidades son ("3 fundas"),
+     así que no se repite el "x3". */
+  const mensajeConsulta = !product
+    ? ""
+    : esPromoPack
+      ? `Hola! Quiero consultar sobre: ${product.name} — ${variante} — $${subtotal.toLocaleString("es-AR")}`
+      : `Hola! Quiero consultar sobre: ${product.name}${variante ? ` - ${variante}` : ""} — x${cantidad} — $${subtotal.toLocaleString("es-AR")}`;
 
   /* Aviso de tope: se pasa de la promo, se cierra por WhatsApp */
-  const consultarPorMas = () => {
-    const msg = `Hola! Quiero hacer precio por más de ${topePack} silicone case.`;
-    window.open(`${contactConfig.whatsappLink}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
-  };
+  const mensajePorMas = `Hola! Quiero hacer precio por más de ${topePack} silicone case.`;
 
   const categoriaLabel = product ? categoryTitles[product.category] ?? product.category : "";
 
@@ -294,13 +295,13 @@ export default function ProductModal({
 
               {/* Botones: WhatsApp + Carrito */}
               <div className="space-y-2 border-b border-[var(--line)] px-5 pb-3 pt-4">
-                <button
-                  onClick={consultarWhatsApp}
+                <ElegirWhatsApp
+                  mensaje={mensajeConsulta}
                   className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-sm font-bold text-white transition hover:-translate-y-px hover:brightness-110"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Consultar por WhatsApp
-                </button>
+                </ElegirWhatsApp>
                 <button
                   onClick={agregarAlCarrito}
                   disabled={!puedeAgregar}
@@ -522,13 +523,14 @@ export default function ProductModal({
                         precio con más, consultanos por WhatsApp. También podés agregar
                         este pack y armar otro.
                       </p>
-                      <button
-                        onClick={consultarPorMas}
+                      <ElegirWhatsApp
+                        mensaje={mensajePorMas}
+                        hacia="arriba"
                         className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-sm font-bold text-white transition hover:-translate-y-px hover:brightness-110"
                       >
                         <MessageCircle className="h-4 w-4" />
                         Consultar por más de {topePack}
-                      </button>
+                      </ElegirWhatsApp>
                     </div>
                   )}
                 </div>
