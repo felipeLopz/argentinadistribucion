@@ -26,9 +26,9 @@ const archivo = Archivo({
 /* Título y descripción centralizados: los comparten el <title>, la tarjeta
    de Open Graph y la de Twitter, así no pueden quedar desalineados. */
 const SITE_NAME = "Distribuidor Argentino KOI";
-const SITE_TITLE = "Distribuidor Argentino KOI | Vapers, Termos y Accesorios Apple";
+const SITE_TITLE = "Distribuidor Argentino KOI | Tecnología y Vapers";
 const SITE_DESCRIPTION =
-  "Tienda online de vapers, termos Stanley y accesorios Apple: fundas, cables, cargadores y auriculares. Atencion personalizada por WhatsApp y envios a todo el pais.";
+  "Tienda online de tecnología y vapers: parlantes, auriculares, cargadores e intercomunicadores para casco. Atención personalizada por WhatsApp y envíos a todo el país.";
 
 export const metadata: Metadata = {
   /* Necesaria para que las imágenes OG con rutas relativas
@@ -53,13 +53,13 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   keywords: [
+    "tecnologia",
     "vapers",
     "vapers argentina",
-    "termos stanley",
-    "accesorios apple",
-    "fundas apple",
-    "cables usb c",
-    "cargadores apple",
+    "parlante bluetooth",
+    "auriculares inalambricos",
+    "cargador carga rapida",
+    "intercomunicador casco",
     "distribuidor mendoza",
   ],
   icons: {

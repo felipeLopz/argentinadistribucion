@@ -32,7 +32,7 @@ export default function Hero() {
           className="inline-flex items-center gap-2 rounded-full border border-[rgba(184,179,171,0.4)] bg-[rgba(184,179,171,0.12)] px-[18px] py-2 text-[13px] font-bold uppercase tracking-[0.03em] text-[var(--gold-l)]"
         >
           <Fish className="h-4 w-4" />
-          Vapers · Termos · Apple
+          Tecnología · Vapers
         </motion.span>
 
         {/* Título */}
@@ -53,8 +53,8 @@ export default function Hero() {
           transition={{ duration: 0.6, delay: 0.2 }}
           className="mx-auto mt-6 max-w-[560px] text-[17px] leading-[1.65] text-[var(--mut)]"
         >
-          Vapers, termos Stanley y accesorios Apple, con atención
-          personalizada por WhatsApp y envíos a todo el país.
+          Tecnología y vapers, con atención personalizada por WhatsApp y
+          envíos a todo el país.
         </motion.p>
 
         {/* CTA */}

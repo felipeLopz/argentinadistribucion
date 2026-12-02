@@ -1,5 +1,6 @@
 import { getSql } from "./db";
 import type { MapaContenido } from "./contenido";
+import type { Tramo } from "./tramos";
 
 /* ══════════════════════════════════════════════════════════════
    CONTENIDO EDITABLE — acceso a la base
@@ -11,8 +12,12 @@ import type { MapaContenido } from "./contenido";
    Cada columna es un override independiente y con tres estados:
      - NULL  → sin override: manda products.ts
      - valor → manda el override
-     - `pack_precios = '[]'` → override explícito "sin promo por cantidad"
-       (apagar una promo que el código sí define, sin hacer deploy)
+     - `tramos = '[]'` → override explícito "sin precios por cantidad"
+       (apagar los tramos que el código sí define, sin hacer deploy)
+
+   ⚠️ La columna vieja `pack_precios` (la promo por pack que se retiró)
+   puede seguir existiendo en las bases que ya la tenían: no se borra, pero
+   el código ya no la lee ni la escribe. No molesta.
 
    ⚠️ Este módulo FALLA ABIERTO junto con el resto del contenido: quien
    lee decide qué hacer con el error, y lo que hace es caer al código.
@@ -47,7 +52,7 @@ export async function asegurarTabla(): Promise<void> {
       imagen         text,
       descripcion    text,
       precio         integer,
-      pack_precios   jsonb,
+      tramos         jsonb,
       opciones_extra jsonb,
       updated_at   timestamptz NOT NULL DEFAULT now(),
       updated_by   text
@@ -64,6 +69,11 @@ export async function asegurarTabla(): Promise<void> {
   /* `integer` alcanza de sobra: el tope de cordura son $100.000.000 y un
      int4 llega a 2.147.483.647. Los precios van sin centavos. */
   await sql`ALTER TABLE contenido_overrides ADD COLUMN IF NOT EXISTS precio integer`;
+  /* Precios por tramos: `[{ "desde": 3, "precio": 29500 }, ...]`.
+     ⚠️ Está también en el DELETE de `borrarOverride`: sin eso, un producto
+     editado SÓLO en sus tramos los perdería en silencio al tocar «Volver al
+     código» en cualquier otro campo. */
+  await sql`ALTER TABLE contenido_overrides ADD COLUMN IF NOT EXISTS tramos jsonb`;
 
   tablaLista = true;
 }
@@ -74,7 +84,7 @@ interface FilaCruda {
   imagen: string | null;
   descripcion: string | null;
   precio: number | null;
-  pack_precios: number[] | null;
+  tramos: Tramo[] | null;
   opciones_extra: Record<string, string[]> | null;
 }
 
@@ -90,7 +100,7 @@ export async function leerOverrides(): Promise<MapaContenido> {
   let filas: FilaCruda[];
   try {
     filas = (await sql`
-      SELECT product_id, nombre, imagen, descripcion, precio, pack_precios, opciones_extra
+      SELECT product_id, nombre, imagen, descripcion, precio, tramos, opciones_extra
         FROM contenido_overrides
     `) as FilaCruda[];
   } catch (err) {
@@ -106,7 +116,7 @@ export async function leerOverrides(): Promise<MapaContenido> {
       imagen: f.imagen,
       descripcion: f.descripcion,
       precio: f.precio,
-      packPrecios: f.pack_precios,
+      tramos: f.tramos,
       opcionesExtra: f.opciones_extra,
     };
   }
@@ -120,7 +130,7 @@ export interface FilaContenido {
   imagen: string | null;
   descripcion: string | null;
   precio: number | null;
-  pack_precios: number[] | null;
+  tramos: Tramo[] | null;
   opciones_extra: Record<string, string[]> | null;
   updated_at: string;
   updated_by: string | null;
@@ -131,7 +141,7 @@ export async function leerOverridesDetallados(): Promise<FilaContenido[]> {
   await asegurarTabla();
   const sql = getSql();
   return (await sql`
-    SELECT product_id, nombre, imagen, descripcion, precio, pack_precios, opciones_extra,
+    SELECT product_id, nombre, imagen, descripcion, precio, tramos, opciones_extra,
            updated_at, updated_by
       FROM contenido_overrides
   `) as FilaContenido[];
@@ -186,10 +196,10 @@ export async function fijarDescripcion(
 }
 
 /**
- * Guarda (o pisa) el precio simple de un producto.
+ * Guarda (o pisa) el precio de 1 unidad de un producto.
  *
- * No toca `pack_precios`: en un producto con promo por cantidad los dos
- * conviven y mandan en lugares distintos (ver `aplicarOverride`).
+ * No toca `tramos`: el precio es el primer tramo de la escala, y los
+ * descuentos de arriba se editan aparte (ver `aplicarOverride`).
  */
 export async function fijarPrecio(
   productId: string,
@@ -207,23 +217,25 @@ export async function fijarPrecio(
 }
 
 /**
- * Guarda (o pisa) los precios por cantidad.
+ * Guarda (o pisa) los tramos de precio por cantidad.
  * Una lista vacía se guarda como `[]`, que NO es lo mismo que NULL: es el
- * override explícito de "este producto no tiene promo por cantidad".
+ * override explícito de "este producto no tiene precios por cantidad".
+ *
+ * La regla de los vapers la hace cumplir la ruta ANTES de llamar acá.
  */
-export async function fijarPackPrecios(
+export async function fijarTramos(
   productId: string,
-  precios: number[],
+  tramos: Tramo[],
   usuario: string
 ): Promise<void> {
   await asegurarTabla();
   const sql = getSql();
-  const json = JSON.stringify(precios);
+  const json = JSON.stringify(tramos);
   await sql`
-    INSERT INTO contenido_overrides (product_id, pack_precios, updated_at, updated_by)
+    INSERT INTO contenido_overrides (product_id, tramos, updated_at, updated_by)
     VALUES (${productId}, ${json}::jsonb, now(), ${usuario})
     ON CONFLICT (product_id)
-    DO UPDATE SET pack_precios = ${json}::jsonb, updated_at = now(), updated_by = ${usuario}
+    DO UPDATE SET tramos = ${json}::jsonb, updated_at = now(), updated_by = ${usuario}
   `;
 }
 
@@ -256,7 +268,7 @@ export async function fijarOpcionesExtra(
 
 /** Qué campo se borra al volver al valor del código.
  *  ⚠️ `opcionesExtra` NO está: los valores creados no se pueden quitar. */
-export type CampoContenido = "nombre" | "imagen" | "descripcion" | "precio" | "packPrecios";
+export type CampoContenido = "nombre" | "imagen" | "descripcion" | "precio" | "tramos";
 
 /**
  * Borra un override y vuelve al valor de products.ts.
@@ -301,7 +313,7 @@ export async function borrarOverride(
   } else {
     await sql`
       UPDATE contenido_overrides
-         SET pack_precios = NULL, updated_at = now(), updated_by = ${usuario}
+         SET tramos = NULL, updated_at = now(), updated_by = ${usuario}
        WHERE product_id = ${productId}
     `;
   }
@@ -309,7 +321,12 @@ export async function borrarOverride(
   /* ⚠️ Esta limpieza tiene que nombrar TODAS las columnas de override. Si
      alguna falta, un producto que sólo tenga ESE override se borraría
      entero al volver al código en cualquier otro campo, y se perdería en
-     silencio. Al agregar una columna nueva, sumarla también acá. */
+     silencio. Al agregar una columna nueva, sumarla también acá.
+
+     `pack_precios` ya NO está, a propósito: se retiró la promo por pack y
+     el código no la lee, así que lo que quede ahí es dato muerto. Además,
+     en una base creada de cero esa columna no existe, y nombrarla haría
+     fallar este DELETE. */
   await sql`
     DELETE FROM contenido_overrides
      WHERE product_id = ${productId}
@@ -318,6 +335,6 @@ export async function borrarOverride(
        AND opciones_extra IS NULL
        AND descripcion IS NULL
        AND precio IS NULL
-       AND pack_precios IS NULL
+       AND tramos IS NULL
   `;
 }

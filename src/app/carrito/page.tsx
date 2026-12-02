@@ -23,7 +23,9 @@ import {
   Package,
 } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
+import { useStock } from "@/lib/stock-context";
 import { contactConfig, storeName } from "@/lib/products";
+import { ahorroPorUnidadDeEscala, proximoTramoDeEscala } from "@/lib/tramos";
 import SinFoto from "@/components/home/SinFoto";
 
 const HORARIOS = [
@@ -38,6 +40,9 @@ const HORARIOS = [
 export default function CarritoPage() {
   const router = useRouter();
   const { items, totalItems, totalPrice, removeItem, updateQuantity, clearCart } = useCart();
+  /* Sólo para el renglón que invita a llevar más: no se sugiere un tramo
+     que el stock no alcanza a cubrir. */
+  const { stockDeClave } = useStock();
 
   const [metodoEntrega, setMetodoEntrega] = useState<"envio" | "retiro">("envio");
   const [nombre, setNombre] = useState("");
@@ -288,6 +293,37 @@ export default function CarritoPage() {
                             <p className="mt-1 text-sm font-extrabold text-[var(--blue-l)]">
                               ${item.price.toLocaleString("es-AR")} c/u
                             </p>
+                            {/* Precios por tramos (sólo ítems con `escala`; los
+                                demás no muestran nada nuevo). Se leen de la
+                                escala GUARDADA en el ítem, no del catálogo, para
+                                que digan lo mismo que el precio que se cobra.
+                                Renglones sobrios: sólo la cifra del ahorro en
+                                cian, y como mucho una por ítem. */}
+                            {(() => {
+                              if (!item.escala) return null;
+                              const ahorro = ahorroPorUnidadDeEscala(item.escala, item.cantidad);
+                              const siguiente = proximoTramoDeEscala(item.escala, item.cantidad);
+                              /* El stock sólo se sabe sin variante (clave ""):
+                                 con variante no se sugiere nada, por las dudas. */
+                              const stockItem = item.variante === "" ? stockDeClave(item.productId, "") : null;
+                              const alcanza = siguiente !== null && stockItem !== null && siguiente.desde <= stockItem;
+                              return (
+                                <>
+                                  {ahorro > 0 && (
+                                    <p className="mt-0.5 text-[11.5px] text-[var(--mut)]">
+                                      Precio por cantidad · ahorrás{" "}
+                                      <span className="font-bold text-[var(--promo)]">${ahorro.toLocaleString("es-AR")}</span>{" "}
+                                      c/u
+                                    </p>
+                                  )}
+                                  {alcanza && siguiente && (
+                                    <p className="mt-0.5 text-[11.5px] text-[var(--mut)]">
+                                      Sumando {siguiente.faltan} más pagás ${siguiente.precio.toLocaleString("es-AR")} c/u
+                                    </p>
+                                  )}
+                                </>
+                              );
+                            })()}
                             <div className="mt-2 flex items-center gap-3">
                               <div className="flex items-center">
                                 <button

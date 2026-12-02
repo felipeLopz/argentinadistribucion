@@ -2,74 +2,32 @@
 -- LIMPIEZA DE FILAS HUERFANAS DE stock
 --
 -- Los pares (product_id, stock_key) de abajo son los VALIDOS, generados
--- desde el catalogo actual de products.ts. Todo lo que este en la tabla
--- y NO este aca, sobra. Eso cubre solo tres casos:
---   · productos eliminados (incluidos los viejos vap-2...vap-8, que NO
---     son los vap-rec-2...vap-rec-8 de ahora)
+-- desde el catalogo actual de products.ts con clavesDeStock(). Todo lo que
+-- este en la tabla y NO este aca, sobra. Eso cubre solo tres casos:
+--   · productos eliminados (en el reemplazo de catalogo se fueron las
+--     promos, las fundas, el templado, los termos, vap-1 y vap-rec-3...8)
 --   · productos que CAMBIARON de clave al sumarles un selector
---     (su vieja fila con clave '' queda huerfana)
 --   · productos con sinStock, que no deberian tener fila
 --
--- Catalogo: 19 productos · 49 pares validos
--- Sin stock (no llevan fila): promo-silicone
+-- Catalogo: 6 productos · 6 pares validos
+-- Ninguno tiene selector ni sinStock: cada uno lleva UNA fila con clave ''.
 --
 -- ⚠️ REGENERAR esto cada vez que cambie el catalogo. Si se agrega un
 --    producto o se le suma un selector y no se actualiza, este SQL le
 --    borraria sus filas buenas.
+--
+-- Se corre en el SQL Editor de Neon, de a un bloque, en orden.
 -- ══════════════════════════════════════════════════════════════
 
 -- ─── 1) MIRAR: que filas sobran ───────────────────────────────
 WITH validos (product_id, stock_key) AS (
   VALUES
-    ('promo-airpods-pro-2', ''),
-    ('promo-airpods-anc', ''),
-    ('promo-cable-cabezal', 'C - C'),
-    ('promo-cable-cabezal', 'C - Lightning'),
-    ('promo-templado-funda', '9D'),
-    ('promo-templado-funda', 'Anti espía'),
-    ('vap-1', 'Mentol'),
-    ('vap-rec-2', ''),
-    ('vap-rec-3', ''),
-    ('vap-rec-4', ''),
-    ('vap-rec-5', ''),
-    ('vap-rec-6', ''),
-    ('vap-rec-7', ''),
-    ('vap-rec-8', ''),
-    ('ter-1', ''),
-    ('ter-2', ''),
-    ('ter-3', ''),
-    ('apl-templado', 'iPhone 11'),
-    ('apl-templado', 'iPhone 12'),
-    ('apl-templado', 'iPhone 13 Pro Max'),
-    ('apl-templado', 'iPhone 14 Pro'),
-    ('apl-templado', 'iPhone 14 Pro Max'),
-    ('apl-templado', 'iPhone 15'),
-    ('apl-templado', 'iPhone 15 Pro Max'),
-    ('apl-templado', 'iPhone 16'),
-    ('apl-templado', 'iPhone 16 Pro'),
-    ('apl-templado', 'iPhone 16 Pro Max'),
-    ('apl-templado', 'iPhone 17 Pro Max'),
-    ('apl-funda-11', 'Negro'),
-    ('apl-funda-11', 'Azul marino'),
-    ('apl-funda-11', 'Fucsia'),
-    ('apl-funda-11', 'Marrón'),
-    ('apl-funda-11', 'Naranja'),
-    ('apl-funda-11', 'Turquesa'),
-    ('apl-funda-11', 'Verde oliva'),
-    ('apl-funda-12', 'Negro'),
-    ('apl-funda-12', 'Azul marino'),
-    ('apl-funda-12', 'Blanco'),
-    ('apl-funda-12', 'Borravino'),
-    ('apl-funda-12', 'Lila oscuro'),
-    ('apl-funda-12', 'Marrón'),
-    ('apl-funda-12', 'Morado'),
-    ('apl-funda-12', 'Naranja'),
-    ('apl-funda-12', 'Rojo desgastado'),
-    ('apl-funda-12', 'Rosado'),
-    ('apl-funda-12', 'Rosado claro'),
-    ('apl-funda-12', 'Verde'),
-    ('apl-funda-12', 'Verde agua'),
-    ('apl-funda-12', 'Verde militar')
+    ('tec-parlante', ''),
+    ('tec-auriculares', ''),
+    ('tec-pistola-agua', ''),
+    ('tec-cargador', ''),
+    ('tec-intercomunicador', ''),
+    ('vap-rec-2', '')
 )
 SELECT s.product_id, s.stock_key, s.cantidad, s.updated_at
   FROM stock s
@@ -82,55 +40,12 @@ SELECT s.product_id, s.stock_key, s.cantidad, s.updated_at
 -- ─── 2) RESUMEN: cuantas son y cuantas unidades tienen ────────
 WITH validos (product_id, stock_key) AS (
   VALUES
-    ('promo-airpods-pro-2', ''),
-    ('promo-airpods-anc', ''),
-    ('promo-cable-cabezal', 'C - C'),
-    ('promo-cable-cabezal', 'C - Lightning'),
-    ('promo-templado-funda', '9D'),
-    ('promo-templado-funda', 'Anti espía'),
-    ('vap-1', 'Mentol'),
-    ('vap-rec-2', ''),
-    ('vap-rec-3', ''),
-    ('vap-rec-4', ''),
-    ('vap-rec-5', ''),
-    ('vap-rec-6', ''),
-    ('vap-rec-7', ''),
-    ('vap-rec-8', ''),
-    ('ter-1', ''),
-    ('ter-2', ''),
-    ('ter-3', ''),
-    ('apl-templado', 'iPhone 11'),
-    ('apl-templado', 'iPhone 12'),
-    ('apl-templado', 'iPhone 13 Pro Max'),
-    ('apl-templado', 'iPhone 14 Pro'),
-    ('apl-templado', 'iPhone 14 Pro Max'),
-    ('apl-templado', 'iPhone 15'),
-    ('apl-templado', 'iPhone 15 Pro Max'),
-    ('apl-templado', 'iPhone 16'),
-    ('apl-templado', 'iPhone 16 Pro'),
-    ('apl-templado', 'iPhone 16 Pro Max'),
-    ('apl-templado', 'iPhone 17 Pro Max'),
-    ('apl-funda-11', 'Negro'),
-    ('apl-funda-11', 'Azul marino'),
-    ('apl-funda-11', 'Fucsia'),
-    ('apl-funda-11', 'Marrón'),
-    ('apl-funda-11', 'Naranja'),
-    ('apl-funda-11', 'Turquesa'),
-    ('apl-funda-11', 'Verde oliva'),
-    ('apl-funda-12', 'Negro'),
-    ('apl-funda-12', 'Azul marino'),
-    ('apl-funda-12', 'Blanco'),
-    ('apl-funda-12', 'Borravino'),
-    ('apl-funda-12', 'Lila oscuro'),
-    ('apl-funda-12', 'Marrón'),
-    ('apl-funda-12', 'Morado'),
-    ('apl-funda-12', 'Naranja'),
-    ('apl-funda-12', 'Rojo desgastado'),
-    ('apl-funda-12', 'Rosado'),
-    ('apl-funda-12', 'Rosado claro'),
-    ('apl-funda-12', 'Verde'),
-    ('apl-funda-12', 'Verde agua'),
-    ('apl-funda-12', 'Verde militar')
+    ('tec-parlante', ''),
+    ('tec-auriculares', ''),
+    ('tec-pistola-agua', ''),
+    ('tec-cargador', ''),
+    ('tec-intercomunicador', ''),
+    ('vap-rec-2', '')
 )
 SELECT count(*)::int AS filas_a_borrar,
        coalesce(sum(s.cantidad), 0)::int AS unidades_en_esas_filas
@@ -143,55 +58,12 @@ SELECT count(*)::int AS filas_a_borrar,
 -- ─── 3) BORRAR (recien despues de revisar 1 y 2) ──────────────
 WITH validos (product_id, stock_key) AS (
   VALUES
-    ('promo-airpods-pro-2', ''),
-    ('promo-airpods-anc', ''),
-    ('promo-cable-cabezal', 'C - C'),
-    ('promo-cable-cabezal', 'C - Lightning'),
-    ('promo-templado-funda', '9D'),
-    ('promo-templado-funda', 'Anti espía'),
-    ('vap-1', 'Mentol'),
-    ('vap-rec-2', ''),
-    ('vap-rec-3', ''),
-    ('vap-rec-4', ''),
-    ('vap-rec-5', ''),
-    ('vap-rec-6', ''),
-    ('vap-rec-7', ''),
-    ('vap-rec-8', ''),
-    ('ter-1', ''),
-    ('ter-2', ''),
-    ('ter-3', ''),
-    ('apl-templado', 'iPhone 11'),
-    ('apl-templado', 'iPhone 12'),
-    ('apl-templado', 'iPhone 13 Pro Max'),
-    ('apl-templado', 'iPhone 14 Pro'),
-    ('apl-templado', 'iPhone 14 Pro Max'),
-    ('apl-templado', 'iPhone 15'),
-    ('apl-templado', 'iPhone 15 Pro Max'),
-    ('apl-templado', 'iPhone 16'),
-    ('apl-templado', 'iPhone 16 Pro'),
-    ('apl-templado', 'iPhone 16 Pro Max'),
-    ('apl-templado', 'iPhone 17 Pro Max'),
-    ('apl-funda-11', 'Negro'),
-    ('apl-funda-11', 'Azul marino'),
-    ('apl-funda-11', 'Fucsia'),
-    ('apl-funda-11', 'Marrón'),
-    ('apl-funda-11', 'Naranja'),
-    ('apl-funda-11', 'Turquesa'),
-    ('apl-funda-11', 'Verde oliva'),
-    ('apl-funda-12', 'Negro'),
-    ('apl-funda-12', 'Azul marino'),
-    ('apl-funda-12', 'Blanco'),
-    ('apl-funda-12', 'Borravino'),
-    ('apl-funda-12', 'Lila oscuro'),
-    ('apl-funda-12', 'Marrón'),
-    ('apl-funda-12', 'Morado'),
-    ('apl-funda-12', 'Naranja'),
-    ('apl-funda-12', 'Rojo desgastado'),
-    ('apl-funda-12', 'Rosado'),
-    ('apl-funda-12', 'Rosado claro'),
-    ('apl-funda-12', 'Verde'),
-    ('apl-funda-12', 'Verde agua'),
-    ('apl-funda-12', 'Verde militar')
+    ('tec-parlante', ''),
+    ('tec-auriculares', ''),
+    ('tec-pistola-agua', ''),
+    ('tec-cargador', ''),
+    ('tec-intercomunicador', ''),
+    ('vap-rec-2', '')
 )
 DELETE FROM stock s
  WHERE NOT EXISTS (
@@ -202,55 +74,12 @@ DELETE FROM stock s
 -- ─── 4) COMPROBAR: tiene que dar 0 ───────────────────────────
 WITH validos (product_id, stock_key) AS (
   VALUES
-    ('promo-airpods-pro-2', ''),
-    ('promo-airpods-anc', ''),
-    ('promo-cable-cabezal', 'C - C'),
-    ('promo-cable-cabezal', 'C - Lightning'),
-    ('promo-templado-funda', '9D'),
-    ('promo-templado-funda', 'Anti espía'),
-    ('vap-1', 'Mentol'),
-    ('vap-rec-2', ''),
-    ('vap-rec-3', ''),
-    ('vap-rec-4', ''),
-    ('vap-rec-5', ''),
-    ('vap-rec-6', ''),
-    ('vap-rec-7', ''),
-    ('vap-rec-8', ''),
-    ('ter-1', ''),
-    ('ter-2', ''),
-    ('ter-3', ''),
-    ('apl-templado', 'iPhone 11'),
-    ('apl-templado', 'iPhone 12'),
-    ('apl-templado', 'iPhone 13 Pro Max'),
-    ('apl-templado', 'iPhone 14 Pro'),
-    ('apl-templado', 'iPhone 14 Pro Max'),
-    ('apl-templado', 'iPhone 15'),
-    ('apl-templado', 'iPhone 15 Pro Max'),
-    ('apl-templado', 'iPhone 16'),
-    ('apl-templado', 'iPhone 16 Pro'),
-    ('apl-templado', 'iPhone 16 Pro Max'),
-    ('apl-templado', 'iPhone 17 Pro Max'),
-    ('apl-funda-11', 'Negro'),
-    ('apl-funda-11', 'Azul marino'),
-    ('apl-funda-11', 'Fucsia'),
-    ('apl-funda-11', 'Marrón'),
-    ('apl-funda-11', 'Naranja'),
-    ('apl-funda-11', 'Turquesa'),
-    ('apl-funda-11', 'Verde oliva'),
-    ('apl-funda-12', 'Negro'),
-    ('apl-funda-12', 'Azul marino'),
-    ('apl-funda-12', 'Blanco'),
-    ('apl-funda-12', 'Borravino'),
-    ('apl-funda-12', 'Lila oscuro'),
-    ('apl-funda-12', 'Marrón'),
-    ('apl-funda-12', 'Morado'),
-    ('apl-funda-12', 'Naranja'),
-    ('apl-funda-12', 'Rojo desgastado'),
-    ('apl-funda-12', 'Rosado'),
-    ('apl-funda-12', 'Rosado claro'),
-    ('apl-funda-12', 'Verde'),
-    ('apl-funda-12', 'Verde agua'),
-    ('apl-funda-12', 'Verde militar')
+    ('tec-parlante', ''),
+    ('tec-auriculares', ''),
+    ('tec-pistola-agua', ''),
+    ('tec-cargador', ''),
+    ('tec-intercomunicador', ''),
+    ('vap-rec-2', '')
 )
 SELECT count(*)::int AS deberia_ser_cero
   FROM stock s
@@ -258,3 +87,30 @@ SELECT count(*)::int AS deberia_ser_cero
    SELECT 1 FROM validos v
     WHERE v.product_id = s.product_id AND v.stock_key = s.stock_key
  );
+
+-- ══════════════════════════════════════════════════════════════
+-- OPCIONAL: overrides de contenido de productos que ya no existen
+--
+-- Son las ediciones hechas desde el panel (titulo, foto, descripcion,
+-- precio) sobre productos eliminados. NO molestan: la web las ignora,
+-- porque aplica overrides recorriendo el catalogo. Se pueden dejar.
+--
+-- ⚠️ La foto subida al Blob NO se borra con esto (y no hay que borrarla:
+--    algun carrito abierto puede tener esa URL guardada).
+-- ══════════════════════════════════════════════════════════════
+
+-- 5) MIRAR overrides huerfanos
+SELECT product_id, nombre, precio, updated_at
+  FROM contenido_overrides
+ WHERE product_id NOT IN (
+   'tec-parlante', 'tec-auriculares', 'tec-pistola-agua',
+   'tec-cargador', 'tec-intercomunicador', 'vap-rec-2'
+ )
+ ORDER BY product_id;
+
+-- 6) BORRAR overrides huerfanos (descomentar recien despues de mirar 5)
+-- DELETE FROM contenido_overrides
+--  WHERE product_id NOT IN (
+--    'tec-parlante', 'tec-auriculares', 'tec-pistola-agua',
+--    'tec-cargador', 'tec-intercomunicador', 'vap-rec-2'
+--  );

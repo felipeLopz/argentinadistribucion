@@ -4,6 +4,7 @@ import { Ban, Timer } from "lucide-react";
 import type { Product } from "@/lib/products";
 import type { EstadoStock } from "@/lib/stock-context";
 import type { PromoResuelta } from "@/lib/promos";
+import { escalaDe } from "@/lib/tramos";
 
 /* ═══════════════════════════════════════════════
    CARD PRECIO — bloque de precio + disponibilidad de la tarjeta
@@ -42,6 +43,13 @@ export default function CardPrecio({
   const oferta = agotado ? null : promo.oferta;
   const { urgencia } = promo;
 
+  /* Precios por tramos: la pill sigue con el precio de 1 unidad (el mismo
+     que usan el filtro y el orden por precio), y abajo un renglón con el
+     más bajo de la escala. `escalaDe` ya excluye a los vapers. Agotado lo
+     apaga, como apaga la oferta. */
+  const escala = agotado ? null : escalaDe(product);
+  const precioMinimo = escala ? escala[escala.length - 1].precio : null;
+
   return (
     <div className="mt-auto flex flex-col items-center gap-2">
       {/* Precio anterior tachado, sólo cuando hay oferta válida */}
@@ -63,16 +71,18 @@ export default function CardPrecio({
         </span>
       )}
 
+      {/* Precio por cantidad: el más bajo de la escala, en gris (no es el
+          cian de promos: acá no hay ahorro que destacar todavía). */}
+      {precioMinimo !== null && (
+        <span className="text-[12px] font-semibold text-[var(--mut)]">
+          Por cantidad: desde <span className="text-[var(--ink)]">${precioMinimo.toLocaleString("es-AR")}</span> c/u
+        </span>
+      )}
+
       {/* Disponibilidad. Mientras carga no decimos "Agotado" (sería falso):
           se avisa que se está consultando. Los productos sin stock
-          muestran, en su lugar, de qué va la promo. */}
-      {!conStock ? (
-        product.packPrecios ? (
-          <span className="text-[12px] font-semibold text-[var(--gold)]">
-            Promo por cantidad · hasta {product.packPrecios.length}
-          </span>
-        ) : null
-      ) : estadoStock === "cargando" ? (
+          (`sinStock`) no muestran renglón de disponibilidad. */}
+      {!conStock ? null : estadoStock === "cargando" ? (
         <span className="animate-pulse text-[12px] font-semibold text-[var(--mut)]/70">
           Verificando stock…
         </span>

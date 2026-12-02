@@ -22,11 +22,12 @@ import {
   validarNombre,
   validarDescripcion,
   validarPrecio,
-  validarPackPrecios,
+  validarTramos,
   validarValorOpcion,
   LARGO_MAX_NOMBRE,
   LARGO_MAX_DESCRIPCION,
 } from "@/lib/contenido";
+import { porcentajeDescuento, type Tramo } from "@/lib/tramos";
 
 /* ═══════════════════════════════════════════════
    PANEL DE CONTENIDO — foto, título, descripción, precio, precios por
@@ -59,8 +60,11 @@ interface ProductoContenido {
   imagenCodigo: string | null;
   descripcionCodigo: string;
   precioCodigo: number | null;
-  packPreciosCodigo: number[] | null;
-  /** true en las fundas: tienen una foto por color, que no se toca. */
+  /** Tramos del código: sólo los descuentos, el de 1 unidad es el precio. */
+  tramosCodigo: Tramo[] | null;
+  /** false en los vapers: no admiten precios por cantidad (regla legal). */
+  admiteTramos: boolean;
+  /** true en los productos con una foto por color (hoy ninguno), que no se toca. */
   tieneFotosPorOpcion: boolean;
   /** Nombre corto con el que el ítem entra al carrito y al WhatsApp.
    *  Si el producto lo tiene, editar el título NO lo cambia. */
@@ -69,8 +73,8 @@ interface ProductoContenido {
   imagenOverride: string | null;
   descripcionOverride: string | null;
   precioOverride: number | null;
-  /** [] = promo apagada a propósito; null = sin override. */
-  packPreciosOverride: number[] | null;
+  /** [] = precios por cantidad apagados a propósito; null = sin override. */
+  tramosOverride: Tramo[] | null;
   actualizado: string | null;
   por: string | null;
 }
@@ -81,7 +85,17 @@ type Aviso = { tipo: "ok" | "error"; texto: string };
 const API = "/api/admindistribucion/contenido";
 
 const pesos = (n: number) => `$${n.toLocaleString("es-AR")}`;
-const unidades = (n: number) => `${n} ${n === 1 ? "unidad" : "unidades"}`;
+
+/** Borrador de un tramo en pantalla: strings, porque son lo que hay
+ *  escrito en los inputs (un campo vacío no es un cero). */
+type TramoBorrador = { desde: string; precio: string };
+
+const aBorrador = (t: Tramo[]): TramoBorrador[] =>
+  t.map((x) => ({ desde: String(x.desde), precio: String(x.precio) }));
+
+/** Un campo vacío va como null, para que el validador diga "falta" en vez
+ *  de tomarlo como 0. */
+const numeroONulo = (s: string) => (s.trim() === "" ? null : Number(s));
 
 /* ─── Achicado en el navegador, antes de subir ───
    Una foto de celular pesa 3-8 MB y las funciones de Vercel cortan el body
@@ -130,7 +144,7 @@ export default function PanelContenido() {
   const [nuevaOpcion, setNuevaOpcion] = useState<Record<string, string>>({});
   const [desc, setDesc] = useState<Record<string, string>>({});
   const [precio, setPrecio] = useState<Record<string, string>>({});
-  const [pack, setPack] = useState<Record<string, string[]>>({});
+  const [tramos, setTramos] = useState<Record<string, TramoBorrador[]>>({});
 
   const [ocupado, setOcupado] = useState<Record<string, boolean>>({});
   const [aviso, setAviso] = useState<Record<string, Aviso | undefined>>({});
@@ -149,11 +163,11 @@ export default function PanelContenido() {
 
     /* Los borradores arrancan en el valor EFECTIVO: el override si el
        producto tiene uno, y si no el del código. Así el textarea y los
-       escalones muestran de entrada lo que hoy ve el visitante. */
+       tramos muestran de entrada lo que hoy ve el visitante. */
     const t: Record<string, string> = {};
     const d: Record<string, string> = {};
     const pr: Record<string, string> = {};
-    const p: Record<string, string[]> = {};
+    const tr: Record<string, TramoBorrador[]> = {};
     for (const x of lista) {
       t[x.id] = x.nombreOverride ?? x.nombreCodigo;
       d[x.id] = x.descripcionOverride ?? x.descripcionCodigo;
@@ -161,12 +175,12 @@ export default function PanelContenido() {
          no con un "0" que parecería un precio real. */
       const efectivo = x.precioOverride ?? x.precioCodigo ?? null;
       pr[x.id] = efectivo === null ? "" : String(efectivo);
-      p[x.id] = (x.packPreciosOverride ?? x.packPreciosCodigo ?? []).map(String);
+      tr[x.id] = aBorrador(x.tramosOverride ?? x.tramosCodigo ?? []);
     }
     setTitulo(t);
     setDesc(d);
     setPrecio(pr);
-    setPack(p);
+    setTramos(tr);
     setEstado("listo");
   }, []);
 
@@ -379,28 +393,27 @@ export default function PanelContenido() {
     okPasajero(clave, "Guardado");
   };
 
-  /* ─── Precios por cantidad ─── */
+  /* ─── Precios por cantidad (tramos) ─── */
 
-  const guardarPack = async (p: ProductoContenido) => {
-    const clave = `${p.id}|pack`;
-    const crudos = pack[p.id] ?? [];
+  const guardarTramos = async (p: ProductoContenido) => {
+    const clave = `${p.id}|tramos`;
+    const borrador = tramos[p.id] ?? [];
 
-    /* Un campo vacío es un escalón sin precio, no un cero: se avisa acá
-       con el mismo texto que daría el servidor. */
-    const numeros = crudos.map((s) => (s.trim() === "" ? null : Number(s)));
-    const v = validarPackPrecios(numeros);
+    /* Misma validación que el servidor, para avisar sin ida y vuelta.
+       El orden en pantalla no importa: el validador los ordena. */
+    const v = validarTramos(
+      borrador.map((t) => ({ desde: numeroONulo(t.desde), precio: numeroONulo(t.precio) }))
+    );
     if (!v.ok) return marcar(clave, { tipo: "error", texto: v.error });
 
-    const r = await enviar(clave, {
-      productId: p.id,
-      accion: "fijar-pack",
-      packPrecios: v.valor,
-    });
+    const r = await enviar(clave, { productId: p.id, accion: "fijar-tramos", tramos: v.valor });
     if (!r) return;
-    const guardados = r.packPrecios as number[];
-    aplicar(p.id, { packPreciosOverride: guardados });
-    setPack((prev) => ({ ...prev, [p.id]: guardados.map(String) }));
-    okPasajero(clave, guardados.length === 0 ? "Promo apagada" : "Guardado");
+    const guardados = r.tramos as Tramo[];
+    aplicar(p.id, { tramosOverride: guardados });
+    /* Se reescribe el borrador con lo guardado: queda ordenado por
+       cantidad, que es como lo va a ver el cliente. */
+    setTramos((prev) => ({ ...prev, [p.id]: aBorrador(guardados) }));
+    okPasajero(clave, guardados.length === 0 ? "Precios por cantidad apagados" : "Guardado");
   };
 
   /* ─── Volver al código ─── */
@@ -410,12 +423,12 @@ export default function PanelContenido() {
     imagen: "foto",
     descripcion: "desc",
     precio: "precio",
-    packPrecios: "pack",
+    tramos: "tramos",
   } as const;
 
   const volverAlCodigo = async (
     p: ProductoContenido,
-    campo: "nombre" | "imagen" | "descripcion" | "precio" | "packPrecios"
+    campo: "nombre" | "imagen" | "descripcion" | "precio" | "tramos"
   ) => {
     const clave = `${p.id}|${CLAVE_DE_CAMPO[campo]}`;
     const r = await enviar(clave, { productId: p.id, accion: "borrar", campo });
@@ -436,28 +449,28 @@ export default function PanelContenido() {
         [p.id]: p.precioCodigo == null ? "" : String(p.precioCodigo),
       }));
     } else {
-      aplicar(p.id, { packPreciosOverride: null });
-      setPack((prev) => ({ ...prev, [p.id]: (p.packPreciosCodigo ?? []).map(String) }));
+      aplicar(p.id, { tramosOverride: null });
+      setTramos((prev) => ({ ...prev, [p.id]: aBorrador(p.tramosCodigo ?? []) }));
     }
     okPasajero(clave, "Volvió al valor del código");
   };
 
-  /* ─── Edición de escalones ─── */
+  /* ─── Edición de tramos ───
+     Acá NO se renumera nada: cada tramo dice explícitamente desde cuántas
+     unidades rige, así que quitar uno del medio no corre a los demás. */
 
-  const editarEscalon = (id: string, i: number, valor: string) =>
-    setPack((prev) => {
+  const editarTramo = (id: string, i: number, campo: keyof TramoBorrador, valor: string) =>
+    setTramos((prev) => {
       const lista = [...(prev[id] ?? [])];
-      lista[i] = valor;
+      lista[i] = { ...lista[i], [campo]: valor };
       return { ...prev, [id]: lista };
     });
 
-  const agregarEscalon = (id: string) =>
-    setPack((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), ""] }));
+  const agregarTramo = (id: string) =>
+    setTramos((prev) => ({ ...prev, [id]: [...(prev[id] ?? []), { desde: "", precio: "" }] }));
 
-  /* Quitar del medio RENUMERA todo lo de abajo: la posición ES la
-     cantidad, así que sacar el escalón de 2 convierte al de 3 en el de 2. */
-  const quitarEscalon = (id: string, i: number) =>
-    setPack((prev) => ({ ...prev, [id]: (prev[id] ?? []).filter((_, j) => j !== i) }));
+  const quitarTramo = (id: string, i: number) =>
+    setTramos((prev) => ({ ...prev, [id]: (prev[id] ?? []).filter((_, j) => j !== i) }));
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -478,7 +491,7 @@ export default function PanelContenido() {
           p.imagenOverride !== null ||
           p.descripcionOverride !== null ||
           p.precioOverride !== null ||
-          p.packPreciosOverride !== null
+          p.tramosOverride !== null
       ).length,
     [productos]
   );
@@ -542,13 +555,13 @@ export default function PanelContenido() {
           const editandoFoto = p.imagenOverride !== null;
           const fotoActual = p.imagenOverride ?? p.imagenCodigo;
           const claveDesc = `${p.id}|desc`;
-          const clavePack = `${p.id}|pack`;
+          const claveTramos = `${p.id}|tramos`;
           const clavePrecio = `${p.id}|precio`;
           const editandoTitulo = p.nombreOverride !== null;
           const editandoDesc = p.descripcionOverride !== null;
           const editandoPrecio = p.precioOverride !== null;
-          const editandoPack = p.packPreciosOverride !== null;
-          const escalones = pack[p.id] ?? [];
+          const editandoTramos = p.tramosOverride !== null;
+          const filasTramos = tramos[p.id] ?? [];
           const textoTitulo = titulo[p.id] ?? "";
           const textoDesc = desc[p.id] ?? "";
           const textoPrecio = precio[p.id] ?? "";
@@ -563,19 +576,21 @@ export default function PanelContenido() {
               ? pesos(precioNum)
               : null;
 
-          /* ¿Este producto tiene promo por cantidad ACTIVA? Se mira el
-             valor efectivo, no el del código: una promo apagada desde el
-             panel (lista vacía) no cuenta. */
-          const escaleraActiva =
-            (p.packPreciosOverride ?? p.packPreciosCodigo ?? []).length > 0;
-          const escalonDeUno = (p.packPreciosOverride ?? p.packPreciosCodigo ?? [])[0];
-          /* Aviso, no bloqueo: los dos campos se guardan por separado, así
-             que exigir que coincidan trabaría cualquier cambio. */
-          const precioDiscrepa =
-            escaleraActiva &&
-            escalonDeUno !== undefined &&
-            precioPreview !== null &&
-            precioNum !== escalonDeUno;
+          /* Vista previa de la escala, con el precio EFECTIVO de 1 unidad
+             (el del input si es válido, si no el guardado). Sólo cuenta las
+             filas completas; el aviso marca las que no bajan del precio de
+             1, que la web descartaría. */
+          const precioBase =
+            precioPreview !== null ? precioNum : (p.precioOverride ?? p.precioCodigo ?? null);
+          const tramosLeidos = filasTramos
+            .map((t) => ({ desde: Number(t.desde), precio: Number(t.precio) }))
+            .filter(
+              (t) =>
+                Number.isInteger(t.desde) && t.desde >= 2 && Number.isInteger(t.precio) && t.precio > 0
+            )
+            .sort((x, y) => x.desde - y.desde);
+          const noBajan =
+            precioBase !== null ? tramosLeidos.filter((t) => t.precio >= precioBase) : [];
 
           return (
             <div
@@ -816,25 +831,13 @@ export default function PanelContenido() {
                   llega su pedido por WhatsApp.
                 </p>
 
-                {/* La Silicone Case es el caso: precio simple y escalera
-                    conviven, y cada uno manda en un lado distinto. */}
-                {escaleraActiva && (
+                {/* El precio es también el tramo de 1 unidad: cambiarlo
+                    corre la referencia de los descuentos de abajo. */}
+                {p.admiteTramos && tramosLeidos.length > 0 && (
                   <p className="mt-2 rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
-                    Este producto{" "}
-                    <span className="font-semibold text-[var(--ink)]">
-                      también tiene precios por cantidad
-                    </span>
-                    , acá abajo. Este precio es el que se ve en la grilla y el que usan el filtro
-                    y el orden por precio; al abrir el producto, el cliente ve la tabla de
-                    cantidades y paga según ella.
-                  </p>
-                )}
-
-                {precioDiscrepa && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-amber-300/80">
-                    El escalón de 1 unidad sale {pesos(escalonDeUno!)} y acá pusiste{" "}
-                    {precioPreview}. Se puede guardar igual, pero en la grilla se va a leer un
-                    precio y al abrir el producto otro: conviene dejar los dos iguales.
+                    Este precio es también el de{" "}
+                    <span className="font-semibold text-[var(--ink)]">1 unidad</span> en los
+                    precios por cantidad de abajo: los descuentos se calculan contra él.
                   </p>
                 )}
 
@@ -860,82 +863,156 @@ export default function PanelContenido() {
                     <Tag className="h-4 w-4 text-[var(--gold)]" />
                     Precios por cantidad
                   </h4>
-                  {editandoPack && p.packPreciosOverride?.length === 0 ? (
+                  {!p.admiteTramos ? null : editandoTramos && p.tramosOverride?.length === 0 ? (
                     <span className="rounded-md bg-red-500/15 px-1.5 py-0.5 text-[10px] font-bold text-red-400">
-                      PROMO APAGADA
+                      APAGADOS
                     </span>
                   ) : (
-                    <Etiqueta editado={editandoPack} />
+                    <Etiqueta editado={editandoTramos} />
                   )}
                 </div>
 
-                {escalones.length === 0 ? (
-                  <p className="mb-2 text-[12px] text-[var(--mut)]">
-                    Sin promo por cantidad. Agregá escalones para crearla.
+                {!p.admiteTramos ? (
+                  /* ⚠️ Vapers: aviso fijo en vez del editor. El servidor
+                     rechaza la acción igual, por si alguien la manda a mano. */
+                  <p className="rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                    <span className="font-semibold text-[var(--gold)]">No disponible:</span> los
+                    vapers{" "}
+                    <span className="font-semibold text-[var(--ink)]">
+                      no pueden tener precios por cantidad
+                    </span>
+                    . Son productos con nicotina y su promoción está regulada, así que se venden
+                    siempre al mismo precio por unidad.
                   </p>
                 ) : (
-                  <ul className="mb-2 space-y-1.5">
-                    {escalones.map((valor, i) => (
-                      <li key={i} className="flex items-center gap-2">
-                        <span className="w-24 shrink-0 text-[12px] font-semibold text-[var(--mut)]">
-                          {unidades(i + 1)}
-                        </span>
-                        <span className="text-sm text-[var(--mut)]">$</span>
-                        <input
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={valor}
-                          disabled={!!ocupado[clavePack]}
-                          onChange={(e) => editarEscalon(p.id, i, e.target.value)}
-                          className="w-32 rounded-lg border border-[var(--line)] bg-white/[0.05] px-2.5 py-1.5 text-sm font-bold tabular-nums text-white outline-none transition focus:border-[var(--gold)]"
+                  <>
+                    <p className="mb-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                      El precio de <span className="font-semibold text-[var(--ink)]">1 unidad</span>{" "}
+                      es el de arriba. Cada tramo dice desde cuántas unidades rige y cuánto sale{" "}
+                      <span className="font-semibold text-[var(--ink)]">cada una</span>.
+                    </p>
+
+                    {filasTramos.length === 0 ? (
+                      <p className="mb-2 text-[12px] text-[var(--mut)]">
+                        Sin precios por cantidad. Agregá un tramo para crearlos.
+                      </p>
+                    ) : (
+                      <ul className="mb-2 space-y-1.5">
+                        {filasTramos.map((t, i) => (
+                          <li key={i} className="flex flex-wrap items-center gap-2">
+                            <span className="text-[12px] font-semibold text-[var(--mut)]">Desde</span>
+                            <input
+                              type="number"
+                              min={2}
+                              step={1}
+                              inputMode="numeric"
+                              aria-label="Desde cuántas unidades"
+                              value={t.desde}
+                              disabled={!!ocupado[claveTramos]}
+                              onChange={(e) => editarTramo(p.id, i, "desde", e.target.value)}
+                              className="w-20 rounded-lg border border-[var(--line)] bg-white/[0.05] px-2.5 py-1.5 text-sm font-bold tabular-nums text-white outline-none transition focus:border-[var(--gold)]"
+                            />
+                            <span className="text-[12px] font-semibold text-[var(--mut)]">
+                              unidades · $
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              step={1}
+                              inputMode="numeric"
+                              aria-label="Precio por unidad"
+                              value={t.precio}
+                              disabled={!!ocupado[claveTramos]}
+                              onChange={(e) => editarTramo(p.id, i, "precio", e.target.value)}
+                              className="w-32 rounded-lg border border-[var(--line)] bg-white/[0.05] px-2.5 py-1.5 text-sm font-bold tabular-nums text-white outline-none transition focus:border-[var(--gold)]"
+                            />
+                            <span className="text-[12px] text-[var(--mut)]">c/u</span>
+                            <button
+                              onClick={() => quitarTramo(p.id, i)}
+                              disabled={!!ocupado[claveTramos]}
+                              title="Quitar este tramo"
+                              aria-label="Quitar este tramo"
+                              className="rounded-lg border border-[var(--line)] p-1.5 text-[var(--mut)] transition-colors hover:border-red-400 hover:text-red-400 disabled:opacity-30"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {/* Cómo lo va a ver el cliente, con los porcentajes. */}
+                    {precioBase !== null && tramosLeidos.length > 0 && (
+                      <p className="mb-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                        <span className="font-semibold">Así se ve:</span> 1 u. {pesos(precioBase)}
+                        {tramosLeidos.map((t) => {
+                          const pct = porcentajeDescuento(precioBase, t.precio);
+                          return ` · ${t.desde}+ ${pesos(t.precio)}${pct > 0 ? ` (−${pct}%)` : ""}`;
+                        })}
+                      </p>
+                    )}
+
+                    {/* Aviso, no bloqueo: el precio de 1 unidad se guarda
+                        aparte, y exigir la relación trabaría los cambios en
+                        algún sentido. La web descarta estos tramos sola. */}
+                    {noBajan.length > 0 && precioBase !== null && (
+                      <p className="mb-2 text-[11px] leading-relaxed text-amber-300/80">
+                        {noBajan.length === 1
+                          ? `El tramo desde ${noBajan[0].desde} no es más barato`
+                          : `Los tramos desde ${noBajan.map((t) => t.desde).join(", ")} no son más baratos`}{" "}
+                        que el precio de 1 unidad ({pesos(precioBase)}). La web no{" "}
+                        {noBajan.length === 1 ? "lo" : "los"} va a mostrar: nunca se cobra más por
+                        llevar más.
+                      </p>
+                    )}
+
+                    {editandoTramos && (
+                      <p className="mb-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                        <span className="font-semibold">En el código:</span>{" "}
+                        {p.tramosCodigo?.length
+                          ? p.tramosCodigo.map((t) => `${t.desde}+ ${pesos(t.precio)}`).join(" · ")
+                          : "sin precios por cantidad"}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={() => agregarTramo(p.id)}
+                        disabled={!!ocupado[claveTramos]}
+                        className="flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Agregar tramo
+                      </button>
+                      <BotonGuardar
+                        onClick={() => guardarTramos(p)}
+                        disabled={!!ocupado[claveTramos]}
+                      />
+                      {editandoTramos && (
+                        <BotonVolver
+                          onClick={() => volverAlCodigo(p, "tramos")}
+                          disabled={!!ocupado[claveTramos]}
                         />
-                        <button
-                          onClick={() => quitarEscalon(p.id, i)}
-                          disabled={!!ocupado[clavePack]}
-                          title="Quitar este escalón (renumera los de abajo)"
-                          className="rounded-lg border border-[var(--line)] p-1.5 text-[var(--mut)] transition-colors hover:border-red-400 hover:text-red-400 disabled:opacity-30"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                      )}
+                      <Mensaje aviso={aviso[claveTramos]} />
+                    </div>
 
-                {editandoPack && (
-                  <p className="mb-2 text-[11px] leading-relaxed text-[var(--mut)]">
-                    <span className="font-semibold">En el código:</span>{" "}
-                    {p.packPreciosCodigo?.length
-                      ? p.packPreciosCodigo.map((n, i) => `${i + 1}: ${pesos(n)}`).join(" · ")
-                      : "sin promo por cantidad"}
-                  </p>
-                )}
+                    {filasTramos.length === 0 && (p.tramosCodigo?.length ?? 0) > 0 && (
+                      <p className="mt-2 text-[11px] leading-relaxed text-amber-300/80">
+                        Si guardás con la lista vacía, los precios por cantidad que define el código
+                        quedan apagados en la web.
+                      </p>
+                    )}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    onClick={() => agregarEscalon(p.id)}
-                    disabled={!!ocupado[clavePack]}
-                    className="flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--gold)] hover:text-[var(--gold)] disabled:opacity-30"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Agregar escalón
-                  </button>
-                  <BotonGuardar onClick={() => guardarPack(p)} disabled={!!ocupado[clavePack]} />
-                  {editandoPack && (
-                    <BotonVolver
-                      onClick={() => volverAlCodigo(p, "packPrecios")}
-                      disabled={!!ocupado[clavePack]}
-                    />
-                  )}
-                  <Mensaje aviso={aviso[clavePack]} />
-                </div>
-
-                {escalones.length === 0 && (p.packPreciosCodigo?.length ?? 0) > 0 && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-amber-300/80">
-                    Si guardás con la lista vacía, la promo que define el código queda apagada
-                    en la web.
-                  </p>
+                    <p className="mt-2 rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                      <span className="font-semibold text-[var(--gold)]">Ojo:</span> igual que el
+                      precio, los tramos nuevos{" "}
+                      <span className="font-semibold text-[var(--ink)]">
+                        no cambian los carritos que ya estén abiertos
+                      </span>
+                      : cada carrito conserva la tabla del momento en que se agregó el producto.
+                    </p>
+                  </>
                 )}
               </section>
 

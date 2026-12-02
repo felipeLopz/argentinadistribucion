@@ -8,9 +8,9 @@ import { products, type Product } from "./products";
    modelos (66 combinaciones) pero llevar stock sólo por modelo (6 filas),
    coordinando el color por WhatsApp al cerrar la venta.
 
-   ⚠️ Hoy NINGÚN producto usa esto, y no es lo mismo que "no hay productos
-   con opciones": los que tienen selector (cable, templado, cargadores)
-   llevan stock por CADA valor, que es el comportamiento por defecto.
+   ⚠️ Hoy NINGÚN producto usa esto (y hoy, además, ningún producto tiene
+   selector). No es lo mismo que "no hay productos con opciones": uno con
+   selector lleva stock por CADA valor, que es el comportamiento por defecto.
    STOCK_GROUPS sólo hace falta para llevarlo con MENOS detalle que las
    opciones. La maquinaria se conserva a propósito, porque los celulares
    usados que vienen más adelante van a necesitar variantes (color,
@@ -33,7 +33,7 @@ export type MapaDeStock = Record<string, Record<string, number>>;
 /**
  * ¿Este producto lleva stock?
  *
- * Los marcados con `sinStock` (hoy, la promo de silicone case) están
+ * Los marcados con `sinStock` (hoy no hay ninguno) están
  * siempre disponibles: no tienen fila en la base, el seed no se las crea
  * y el panel no los lista. Es la ÚNICA excepción al "fallar cerrado":
  * acá no hay número que consultar, así que no hay nada que fallar.

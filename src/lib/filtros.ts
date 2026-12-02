@@ -34,11 +34,12 @@ export type CategoriaFiltro = "todo" | Categoria;
    sus fotos y su stock, y el panel de admin los sigue listando para poder
    cargarles stock mientras están ocultos.
 
-   Motivo actual: `termos` sigue sin stock, así que se oculta hasta
-   reponer — mostrar tres productos en "Agotado" es peor que no mostrarlos.
-   `vapers` ya se reactivó: quedó con un solo producto.
+   Hoy la lista está VACÍA: todas las categorías están visibles. El
+   mecanismo queda para la próxima vez que una categoría se quede sin
+   stock — mostrar todos sus productos en "Agotado" es peor que no
+   mostrarlos.
    ══════════════════════════════════════════════════════════════ */
-export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = ["termos"];
+export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = [];
 
 /** ¿La categoría elegida está en modo "Próximamente"?
  *  "todo" nunca lo está: es la vista sin filtrar. */
@@ -117,7 +118,7 @@ export function hayFiltrosActivos(filtros: Filtros): boolean {
 
    ⚠️ Consecuencia asumida y decidida: con la vista partida en bloques, el
    orden se aplica DENTRO de cada uno. "Precio de menor a mayor" ordena los
-   vapers entre sí y los termos entre sí, no el catálogo entero. Se prefiere
+   productos de tecnología entre sí y los vapers entre sí, no el catálogo entero. Se prefiere
    así: un catálogo mezclado sin separaciones es más difícil de recorrer que
    uno ordenado por bloques.
 

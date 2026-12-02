@@ -78,7 +78,7 @@ export default function Navbar({ onCartToggle }: { onCartToggle: () => void }) {
                 {storeName}
               </span>
               <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
-                Vapers &middot; Termos &middot; Apple
+                Tecnología &middot; Vapers
               </span>
             </span>
           </button>

@@ -26,8 +26,12 @@ Ya pasó una vez: rompió `ProductCard.tsx` y llegó a producción con
 
 ## 1. Qué es el proyecto
 
-Tienda web **"Distribuidor Argentino KOI"**: venta de **vapers, termos Stanley y
-accesorios Apple**.
+Tienda web **"Distribuidor Argentino KOI"**: venta de **tecnología y vapers**
+(parlantes, auriculares, cargadores, intercomunicadores para casco, etc.).
+
+> El rubro intermedio fue "vapers, termos Stanley y accesorios Apple"; en
+> diciembre de 2026 se reemplazó el catálogo completo (ver sección 7). Termos,
+> Promos y Accesorios Apple ya no existen como categorías.
 
 > Historia: el sitio nació como tienda de figuritas del Mundial ("Argentina
 > Distributor") y se le hizo un rebrand completo de rubro en 3 fases. No queda
@@ -57,7 +61,8 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 
 | Ruta | Para qué sirve |
 |---|---|
-| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig` (incluye **`vendedores`**: los dos WhatsApp, ver sección 9), `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), `packPrecios` (promo por cantidad), `sustantivoPack`, `cartName`, `sinStock`, `badges`, `precioAnterior`. |
+| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig` (incluye **`vendedores`**: los dos WhatsApp, ver sección 9), `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), **`tramos`** (precios por cantidad, ver sección 6), `cartName`, `sinStock`, `badges`, `precioAnterior`. |
+| `src/lib/tramos.ts` | **Lógica pura de los precios por cantidad**: `Tramo`, `EscalaPrecios`, `normalizarEscala`, `escalaDe` (acá vive la regla de los vapers), `precioDeEscala`, `proximoTramo`, `ahorroPorUnidadDeEscala`, `porcentajeDescuento` y **`conPrecioDeEscala`** (lo único que el carrito sabe de tramos). Sin React ni base. Ver sección 6. |
 | `src/lib/promos.ts` | **Lógica pura de badges y ofertas**: `resolverPromo()`, la cadena de prioridad, el cálculo del ahorro, `UMBRAL_URGENCIA` y `admitePromocion()` (la regla que excluye a los vapers). Ver sección 6. |
 | `src/hooks/use-promocion.ts` | **De dónde salen** los datos promocionales. Hoy, del catálogo. **Es la única costura a cambiar** para editarlos desde el panel. |
 | `src/lib/filtros.ts` | **Lógica pura de los filtros**, sin React ni base: `Filtros`, `FILTROS_VACIOS`, `ORDENES`, `aplicarFiltros`, `coincideBusqueda`, `hayFiltrosActivos`, `rangoDePrecios`, `diagnosticarVacio`, la **agrupación por categoría** (`correspondeAgrupar` / `agruparPorCategoria`), el ida y vuelta con la URL (`serializarFiltros` / `parsearFiltros`) y el **interruptor `CATEGORIAS_PROXIMAMENTE`** (ver sección 5). **Es el punto de extensión para filtros nuevos.** |
@@ -77,7 +82,7 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `src/lib/db.ts` | Cliente de Neon. **Solo servidor**, conexión perezosa. |
 | `src/lib/stock.ts` | Lectura/escritura del stock en la base. **Solo servidor**. |
 | `src/lib/stock-context.tsx` | `StockProvider`: la web pública lee `/api/stock` desde el navegador. |
-| `src/lib/contenido.ts` | **Lógica pura del contenido editable**: precedencia (override de la base > `products.ts`) y las validaciones (`validarNombre`, `validarImagen`, `validarDescripcion`, **`validarPrecio`**, `validarPackPrecios`, `validarValorOpcion`). Sin React ni base. ⚠️ **FALLA ABIERTO**, al revés que el stock. Ver sección 6. |
+| `src/lib/contenido.ts` | **Lógica pura del contenido editable**: precedencia (override de la base > `products.ts`) y las validaciones (`validarNombre`, `validarImagen`, `validarDescripcion`, **`validarPrecio`**, **`validarTramos`**, `validarValorOpcion`). Sin React ni base. ⚠️ **FALLA ABIERTO**, al revés que el stock. Ver sección 6. |
 | `src/lib/contenido-db.ts` | Tabla `contenido_overrides` y sus lecturas/escrituras. **Solo servidor**. |
 | `src/lib/contenido-context.tsx` | `ContenidoProvider`: expone el **catálogo efectivo** (`productos`) ya resuelto. Lo consumen `filtros-context` y `page.tsx`. |
 | `src/lib/auth-session.ts` | JWT + cookie. **Compatible con Edge** (sin bcrypt): lo usa el middleware. |
@@ -110,7 +115,7 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `CardPrecio` | Bloque de **precio + disponibilidad**: precio anterior tachado, ahorro, y el renglón "Quedan N" / "¡Últimas N unidades!". |
 | `BadgeProducto` | La **pastilla de promoción**, sin posicionamiento: la ubica quien la usa (la card, absoluta sobre la foto; el modal, en flujo al lado de la categoría). |
 | `SinFoto` | **Placeholder** de los productos sin imagen. 3 tamaños (`sm`/`md`/`lg`) para carrito, card y modal. |
-| `ProductModal` | Vista rápida: opciones, stock, cantidad, promo por cantidad. |
+| `ProductModal` | Vista rápida: opciones, stock, cantidad, tabla de precios por cantidad. |
 | `CartPanel` | Panel lateral del carrito. |
 | `ElegirWhatsApp` | **Popover para elegir a cuál de los dos WhatsApp escribir.** Lo usan el hero, la card y el modal (dos veces). El checkout **NO** lo usa: ver sección 9. |
 | `ContactSection`, `Footer`, `ScrollToTop`, `categories` | Contacto (con los dos números), pie (con links de categoría que activan el chip), botón "volver arriba", e iconos/títulos por categoría. |
@@ -219,16 +224,18 @@ texto**, no por color — si cada uno tuviera el suyo, el cian dejaría de leers
     encima (`PRICE_PILL`, en `CardPrecio.tsx`).
   - **Sin foto**: se renderiza `SinFoto` en el mismo hueco, así el layout no cambia.
   - **Badge de promoción**: arriba a la izquierda de la foto, uno solo (ver sección 6).
-  - **Promo por cantidad ("Silicone Case")**: abajo del precio dice
-    "Promo por cantidad · hasta 4" en vez de la disponibilidad. El resto pasa en el
-    modal: **tabla de precios** visible al abrir, selector con **tope 4** y aviso con
-    botón de WhatsApp si se lo intenta pasar.
+  - **Precios por cantidad** (`tramos`): la pill **sigue con el precio de 1 unidad**
+    y abajo va el renglón gris **"Por cantidad: desde $X c/u"** (el tramo más
+    barato). La tabla completa está en el modal (ver sección 6). Agotado lo apaga.
 
 ### Imagen por variante: una foto por cada valor de opción
 
-Las fundas cambian de foto según el color elegido. Lo resuelve el campo opcional
-`imagenesPorOpcion` de `Product`, indexado por **label del grupo** y después por
-**valor**: `{ "Color": { "Fucsia": "/images/funda-11-fucsia.webp" } }`.
+⚠️ **Hoy no lo usa ningún producto**: lo estrenaron las fundas por color, que se
+fueron con el reemplazo del catálogo. El mecanismo queda entero.
+
+Un producto puede cambiar de foto según la opción elegida (una funda por color). Lo
+resuelve el campo opcional `imagenesPorOpcion` de `Product`, indexado por **label del
+grupo** y después por **valor**: `{ "Color": { "Fucsia": "/images/funda-fucsia.webp" } }`.
 
 Quien lo lee es la función pura **`imagenDeOpciones(product, opciones)`**
 (`products.ts`), y **falla siempre hacia la foto principal**: si el producto no
@@ -236,7 +243,7 @@ declara el campo, si todavía no se eligió nada, o si ese valor puntual no tien
 propia, devuelve `product.image`. **Nunca deja una imagen rota.**
 
 - **`image` sigue siendo la principal**: es la que muestra la card en la grilla, antes
-  de que el visitante elija nada. En las fundas es **la NEGRA** de cada modelo.
+  de que el visitante elija nada. En las fundas era **la NEGRA** de cada modelo.
 - **Es aditivo**: los productos con una sola foto no declaran el campo y no cambiaron.
 - **Dónde se muestra cada una** — de los cuatro lugares, sólo el modal necesitó tocarse:
 
@@ -255,14 +262,20 @@ propia, devuelve `product.image`. **Nunca deja una imagen rota.**
 
 ### ⚠️ Fotos verticales: se rellenan, NO se recortan
 
-Las fotos de las fundas vienen del cliente en **900×1600 (9:16)** y las cards son
-**cuadradas con `object-cover`**: un recorte al centro le corta la funda arriba y
-abajo (ocupa ~1200-1400px de alto sobre 900 de ancho).
+Las fotos del cliente suelen venir **verticales** (9:16, sacadas con el celular) y
+las cards son **cuadradas con `object-cover`**: un recorte al centro le corta el
+producto arriba y abajo. Pasó con las fundas, que ocupaban ~1200-1400px de alto
+sobre 900 de ancho.
 
 Se procesan a **800×800 WebP** metiendo la foto **entera** (`fit: inside`) y
 rellenando los costados con **la misma foto ampliada y desenfocada**. El relleno
-queda con el color y la textura de la tela de esa foto, así que no se lee como una
-banda pegada, y es **imposible que corte el producto**.
+queda con el color y la textura de esa foto, así que no se lee como una banda
+pegada, y es **imposible que corte el producto**. Es el mismo criterio que aplica
+el panel al subir una foto (blur 26, calidad 82).
+
+- ⚠️ **Excepción: renders sobre fondo blanco liso.** Ahí el relleno desenfocado
+  mete una mancha oscura del propio producto arriba y abajo. Van con **relleno
+  liso del color de la esquina**. Hoy es el caso del intercomunicador (sección 7).
 
 - Se probó detectar el recuadro de la funda por color y por bordes: **las dos
   fallaron**. La tela tiene textura y arrugas, así que la detección marcaba la imagen
@@ -280,13 +293,17 @@ banda pegada, y es **imposible que corte el producto**.
   - La **generación del mensaje de WhatsApp del checkout** → función `confirmar()` en
     `src/app/carrito/page.tsx`. Al sumar el segundo número se tocó **una sola línea**
     (a qué link abre); el mensaje quedó idéntico. Ver sección 9.
-- **Patrón para promos con precio raro** (escalonado, combos, etc.): **el carrito NO
-  entiende de promos**; solo hace `precio × cantidad`. El precio se resuelve *antes*
-  y el ítem entra ya armado. Es lo que hace la Silicone Case: el pack entra con
-  `price` = precio del pack y `cantidad: 1`, y la `variante` ("3 fundas") es lo que le
-  da **identidad propia** — por eso dos packs de distinto tamaño quedan como dos ítems
-  separados. Si aparece otra promo rara, seguir este camino en vez de tocar
-  `cart-context.tsx`.
+- **El carrito NO entiende de promos**: badges, ofertas y precio tachado se
+  resuelven *antes* y el ítem entra ya armado, con su `price`.
+  ⚠️ **La única excepción son los tramos**, y es **aditiva**: el ítem trae
+  congelada su `escala` y el carrito, al cambiar la cantidad, sólo llama a
+  `conPrecioDeEscala` (que vive en `tramos.ts`, no en el carrito). Un ítem sin
+  `escala` queda **byte a byte** como antes: se verificó con el mismo SHA-256 del
+  `localStorage` antes y después. Ver sección 6.
+  - Si aparece otra promo rara (combos, 2x1), **no** sumar más lógica al carrito:
+    resolver el precio antes de `addItem`.
+  - La vieja promo por pack (precio TOTAL por cantidad, `packPrecios`) **se
+    retiró**: la reemplazan los tramos.
 - **El catálogo es una sola sección filtrable** (`#catalogo`), no secciones apiladas.
 - **La grilla se AGRUPA por categoría en "Ver todo"**, con un bloque por categoría en
   el orden de los chips (`EncabezadoGrupo`). Con un chip puntual va **plana**, porque
@@ -297,10 +314,10 @@ banda pegada, y es **imposible que corte el producto**.
   Un producto puede pertenecer a varias categorías sin dejar de ser uno solo
   (`products` lo guarda una única vez, así que "Ver todo" lo muestra una vez y la
   deduplicación sale gratis).
-  - Se usó un tiempo para que las promos salieran también en Accesorios Apple, y se
+  - Se usó un tiempo para que las promos salieran también en otra categoría, y se
     revirtió: las dos categorías terminaban mostrando **casi lo mismo** (5 de 6
     productos repetidos). Hoy cada producto está en una sola categoría y **la suma de
-    los contadores de los chips coincide con "Ver todo"** (19).
+    los contadores de los chips coincide con "Ver todo"** (5 + 1 = 6).
   - ⚠️ **NO borrar el campo ni `categoriasDe()`**: se va a volver a necesitar apenas
     un producto pertenezca de verdad a dos categorías.
   - Si se reactiva: `category` es la **principal** (la del badge del modal y la del
@@ -313,7 +330,8 @@ banda pegada, y es **imposible que corte el producto**.
   **activan el chip**, no scrollean.
 - **El salto al cambiar de categoría** (`Catalogo.tsx`) — dos problemas distintos que
   se arreglaron juntos, y las dos soluciones son frágiles si se tocan:
-  1. **El "tirón"**: pasar de 19 cards a 3 acorta el documento y el navegador
+  1. **El "tirón"**: pasar de muchas cards a pocas (se detectó yendo de 19 a 3)
+     acorta el documento y el navegador
      **clampea** el scroll. Se arregla con el **orden de las operaciones**: primero el
      scroll, después el cambio de filtro. Corregir *después* no sirve, porque las
      cards salen con animación y la altura colapsa un frame más tarde.
@@ -339,20 +357,21 @@ banda pegada, y es **imposible que corte el producto**.
     selector de talles del modal). Se fue con la camiseta; no hay producto con talles.
   - Quedó como único flotante el **"Volver arriba"** (`ScrollToTop`).
 - **Hero**: el botón secundario **"Consultar por promos"** tiene un mensaje **fijo**:
-  `Hola! Quiero consultar por las promos activas.`
+  `Hola! Quiero consultar por las promos activas.` ⚠️ Con el catálogo nuevo no hay
+  ninguna promo activa: está anotado como pendiente de decidir (sección 7).
 - **Flujo de trabajo**: el usuario prueba/visualiza él mismo en el navegador.
 
 ## 5. El sistema de filtros
 
 **Cómo funciona**
 
-- **Chips de categoría**: `Ver todo | Promos | Vapers | Termos | Apple`, definidos en
+- **Chips de categoría**: `Ver todo | Tecnología | Vapers`, definidos en
   `CATEGORIAS` (`products.ts`). `"todo"` no es una categoría de producto: es el estado
   sin filtrar.
 - **Buscador**: el del navbar. **No hay dos mecanismos**: escribe en el mismo estado
   que lee la grilla. Matchea por nombre **o** descripción, sin distinguir mayúsculas.
 - **Precio**: rango desde/hasta. ⚠️ Con un tope activo, los productos **sin precio**
-  quedan afuera (hoy no aplica: los 19 tienen precio).
+  quedan afuera (hoy no aplica: los 6 tienen precio).
 - **Orden**: por defecto (el de `products.ts`), precio asc, precio desc, alfabético.
   El default es el orden del archivo **a propósito**: se controla a mano qué va primero.
 - **Contador**: cuántos productos hay en la vista actual.
@@ -371,7 +390,7 @@ todos de la misma categoría y no hay nada que separar.
 orden ni la búsqueda entran en la decisión.
 
 - **El orden se aplica DENTRO de cada bloque.** "Precio de menor a mayor" ordena los
-  vapers entre sí y los termos entre sí, no el catálogo entero. Es una consecuencia
+  productos de tecnología entre sí y los vapers entre sí, no el catálogo entero. Es una consecuencia
   asumida y decidida: un catálogo mezclado sin separaciones es más difícil de recorrer
   que uno ordenado por bloques. No hace falta código extra — `aplicarFiltros` ordena
   la lista completa y `filter` respeta la posición relativa, así que cada bloque queda
@@ -383,22 +402,22 @@ orden ni la búsqueda entran en la decisión.
   propósito**. Si aparece de nuevo esa condición en `correspondeAgrupar()`, es una
   regresión.
 
-### ⚠️ TEMPORAL: Termos está en modo "Próximamente"
+### El interruptor de categorías en "Próximamente" (hoy VACÍO)
 
-Está **oculta a propósito** porque no hay stock: mostrar tres productos todos en
-"Agotado" es peor que no mostrarlos. **No es un bug.**
-
-**Vapers ya se reactivó** — quedó con un solo producto (ver sección 7).
+Una categoría sin stock se puede **ocultar a propósito**: mostrar todos sus
+productos en "Agotado" es peor que no mostrarlos. Se usó con Vapers y con Termos.
+**Hoy la lista está vacía**: Termos desapareció con el reemplazo del catálogo y
+Vapers está visible.
 
 **El interruptor es una sola constante**, en `filtros.ts`:
 
 ```ts
-export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = ["termos"];
+export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = [];
 ```
 
-**Para reactivar una categoría: sacarla de esa lista. Nada más.** No hay que tocar
-componentes, ni descomentar nada, ni volver a agregar productos. Con la lista vacía
-el sitio vuelve solo a su conducta normal y el cartel deja de existir.
+**Para ocultar una categoría: agregarla a esa lista. Para reactivarla: sacarla.
+Nada más.** No hay que tocar componentes, ni descomentar nada, ni volver a agregar
+productos. Con la lista vacía el sitio tiene su conducta normal y el cartel no existe.
 
 Qué hace estar en la lista:
 
@@ -495,8 +514,10 @@ regulada. **No quitar esta regla.**
 
 Es una **regla del sistema y no una convención**: `resolverPromo` la aplica *antes* de
 mirar los datos, así que un vaper marcado a mano igual no muestra nada. De hecho
-`vap-1` está marcado a propósito con `badges: ["oferta"]` y `precioAnterior: 42000`
+`vap-rec-2` está marcado a propósito con `badges: ["oferta"]` y `precioAnterior: 25000`
 **para poder comprobarlo** — si alguna vez le aparece un badge, la regla se rompió.
+(Antes el testigo era `vap-1`, que se eliminó con el reemplazo del catálogo; ver
+sección 7.)
 
 Con multi-categoría alcanza con que **una** de las categorías del producto esté
 restringida para que no lleve promoción: se falla del lado seguro.
@@ -533,8 +554,8 @@ Desde `/admindistribucion` se edita **sin tocar código ni hacer deploy**:
 | **Título** | `nombre` | ⚠️ NO pisa `cartName` (ver abajo) |
 | **Foto principal** | `imagen` | Se sube al Blob y se reprocesa a 800×800 WebP |
 | **Descripción** | `descripcion` | |
-| **Precio** | `precio` | Entero de pesos, sin centavos. ⚠️ Convive con `pack_precios` (ver abajo) |
-| **Precios por cantidad** | `pack_precios` | `[]` = promo apagada |
+| **Precio** | `precio` | Entero de pesos, sin centavos. Es también el **tramo de 1 unidad** |
+| **Precios por cantidad** | `tramos` | `[]` = apagados. ⚠️ **Los vapers no**: aviso en vez del editor y el servidor rechaza la acción |
 | **Valores de opción** | `opciones_extra` | ⚠️ **SÓLO se agregan, nunca se quitan** |
 
 Todo vive en la misma tabla `contenido_overrides`, con la misma precedencia y el
@@ -550,38 +571,102 @@ al panel, **todos** los overrides quedarían desactivados.
 override, y para eso enumera **todas** las columnas con `IS NULL`. Si falta una, un
 producto editado **sólo** en ese campo pierde su override apenas alguien toque
 «Volver al código» en cualquier otro — y se pierde en silencio, sin error.
+Hoy la lista es: `nombre`, `imagen`, `opciones_extra`, `descripcion`, `precio` y
+**`tramos`**.
 
-### ⚠️ El precio simple y `packPrecios` CONVIVEN: no se reemplazan
+⚠️ **La columna vieja `pack_precios` NO está en ese `DELETE`, a propósito.** Se
+retiró la promo por pack y el código ya no la lee ni la escribe: lo que quede ahí
+es dato muerto. Además, en una base creada de cero esa columna no existe, y
+nombrarla haría fallar el `DELETE`. No se borra la columna de las bases que ya la
+tienen: no molesta.
 
-Es el caso de la **Silicone Case**, hoy el único producto con promo por cantidad.
-Los dos campos están vivos al mismo tiempo y **mandan en lugares distintos**:
+### Precios por tramos de cantidad
 
-| Campo | Dónde manda |
+El precio **por unidad** baja al llegar a ciertas cantidades. Reemplaza a la vieja
+promo por pack (`packPrecios`, precio TOTAL según cuántas unidades), que **se
+retiró** del todo: del tipo `Product`, del modal, de la card, de la base y del
+panel.
+
+```
+1 a 2 unidades   $30.999 c/u   ← price (siempre)
+3 a 4 unidades   $29.500 c/u   ← { desde: 3, precio: 29500 }
+5 o más          $27.500 c/u   ← { desde: 5, precio: 27500 }
+```
+
+- **`Product.tramos` guarda SÓLO los descuentos** (`desde` ≥ 2). El tramo de 1
+  unidad es **siempre `price`** y no se repite: así no hay dos fuentes de verdad
+  desfasadas, que era el problema del pack con el precio simple. Con 4 unidades
+  rige el de 3 (los tramos son **ralos**: llegan hasta 30 o 50 sin listar cada
+  cantidad).
+- **La escala** (`EscalaPrecios`) es la tabla completa, con el tramo de 1 incluido.
+  La arma `escalaDe(product)` y es la que viaja al carrito.
+- **Nunca se cobra más por llevar más**: `normalizarEscala` **descarta** cualquier
+  tramo que no sea más barato que el anterior. Es la red de seguridad de la
+  resolución, aparte de la validación del panel.
+
+**El carrito (la parte delicada, ver sección 4)**
+
+- El modal agrega el ítem con `price` = precio del tramo que corresponde y la
+  **`escala` congelada** (`CartItem.escala`, opcional).
+- `cart-context.tsx` sólo llama a `conPrecioDeEscala` al fusionar y al cambiar la
+  cantidad. **Agregar 2 y después 1 da 3 al precio del tramo de 3** (verificado).
+  Al fusionar manda `actual.escala ?? newItem.escala`.
+- **Un ítem sin `escala` sale idéntico, byte a byte**: `conPrecioDeEscala` devuelve
+  el mismo objeto. Verificado con el SHA-256 del `localStorage` antes y después.
+- `precioDeEscala` es **defensiva** (lee de `localStorage`): con una escala
+  corrupta, el ítem se queda con el precio que ya tenía.
+- **`confirmar()` NO se tocó**: el mensaje sale con `price × cantidad` igual que
+  siempre (`Parlante x3 — $88.500`).
+
+**Qué se ve**
+
+| Dónde | Qué |
 |---|---|
-| **precio simple** (`price`) | la **pill de la card**, el **filtro de precio** y el **orden por precio** |
-| **`packPrecios`** | la **tabla del modal** y lo que **entra al carrito** |
+| Card | la pill con el precio de **1 unidad** + renglón gris "Por cantidad: desde $X c/u" |
+| Modal | **tabla** con rangos ("3 a 4 unidades"), `−%` y "c/u", con la fila que rige resaltada; "N × $X" bajo el subtotal; y el renglón **"Llevando 5 pagás $27.500 c/u · ahorrás $3.499 c/u"** |
+| `/carrito` | "Precio por cantidad · ahorrás $X c/u" y "Sumando N más pagás $X c/u" |
 
-Por eso el panel **muestra el campo de precio también en la Silicone Case**, en vez
-de ocultarlo: ahí `price` no es un valor muerto — es el que decide si el producto
-aparece en "hasta $10.000" y en qué puesto queda al ordenar. Ocultarlo dejaría un
-número gobernando tres superficies sin forma de editarlo.
+- ⚠️ **El ahorro va POR UNIDAD, no total.** Total quedaba agresivo ("ahorrás
+  $150.000" llevando 30 cargadores); por unidad es el mismo dato, sobrio. Sin
+  signos de exclamación, y **sólo la cifra** va en cian (es "el ahorro", uno de sus
+  cuatro usos permitidos, sección 3).
+- **El renglón que invita a llevar más sólo sale si el stock alcanza** para llegar
+  al tramo siguiente. Sin dato de stock no se promete nada; agotado apaga todo,
+  igual que apaga la oferta.
+- El precio de la card y el **filtro/orden por precio** siguen usando `price` (el de
+  1 unidad).
 
-⚠️ **NO se valida que el precio coincida con el escalón de 1 unidad**, aunque hoy
-coincidan ($5.000). El motivo es concreto: **cada campo se guarda con su propia
-acción**, así que una regla cruzada trabaría el cambio en los dos sentidos — al
-subir el precio fallaría por no coincidir con la escalera, y al subir la escalera
-fallaría por no coincidir con el precio, sin ningún orden que funcione. El panel
-**avisa** de la diferencia y deja guardar.
+⚠️ **Los vapers NO llevan tramos** (regla legal, la misma de los badges):
+`escalaDe` consulta `admitePromocion` **antes** de mirar los datos. El testigo
+`vap-rec-2` tiene tramos cargados a propósito (`2 → $18.000`, `5 → $15.000`) y
+**cobra siempre $20.000** (5 unidades = $100.000), sin tabla ni renglón. Si algún día
+le aparece la tabla, la regla se rompió. **No le saques esos tramos.**
+
+**En el panel**
+
+- Editor de filas `Desde N unidades · $X c/u`, en cualquier orden (se guardan
+  ordenados). Vista previa "1 u. $30.999 · 3+ $29.500 (−5%) …".
+- **`validarTramos`** (misma función en navegador y servidor): `desde` entero de 2 a
+  999, precio entero positivo, sin `desde` repetidos, **precios estrictamente
+  decrecientes**, hasta 10 tramos. Errores en castellano llano.
+- ⚠️ **NO se valida contra el precio de 1 unidad**, por el mismo motivo de siempre:
+  precio y tramos se guardan con acciones separadas, y una regla cruzada trabaría
+  los cambios en algún sentido. El panel **avisa** en ámbar ("el tramo desde 2 no
+  es más barato que el precio de 1 unidad") y deja guardar; la web lo descarta sola.
+- **Vapers**: aviso fijo en lugar del editor, y la acción `fijar-tramos` responde
+  **400** aunque se la mande a mano.
 
 ### ⚠️ Cambiar el precio NO toca los carritos ya abiertos
 
 El carrito guarda el precio **del momento en que se agregó el producto**
 (`localStorage`), así que quien lo tenga abierto lo conserva al precio viejo y así
 llega su pedido por WhatsApp. **Es a propósito y no se toca**: el precio se resuelve
-al mostrar el catálogo, no en el carrito — la misma regla que hace que
-`cart-context.tsx` no sepa nada de promos (ver sección 4). **El panel lo avisa** con
+al mostrar el catálogo, no en el carrito (ver sección 4). **El panel lo avisa** con
 un renglón fijo en el campo de precio, porque si no parece que el cambio no se
 aplicó.
+
+**Lo mismo con los tramos**: la `escala` se congela al agregar el producto, así que
+un carrito abierto sigue recalculando con la tabla vieja. También lo avisa el panel.
 
 `products.ts` sigue siendo la **base**; la tabla `contenido_overrides` guarda
 sólo lo editado. Es la misma costura que describe el apartado de arriba para los
@@ -613,25 +698,17 @@ products.ts ──► contenido-db.ts ──► /api/contenido ──► Conteni
   objeto por producto sin cambios. Sin esa identidad, cada carga de overrides
   re-renderizaría la grilla entera. No romperlo.
 - **Tres estados por campo**: `NULL` = sin override (manda el código) · valor = manda
-  el override · `pack_precios = '[]'` = **promo apagada a propósito**, que es cómo se
-  saca de la web una promo que el código sí define.
+  el override · `tramos = '[]'` = **precios por cantidad apagados a propósito**, que
+  es cómo se sacan de la web los tramos que el código sí define.
 - **Un override inválido se descarta y queda el código.** Vale también para una fila
   corrupta o editada a mano en la base: `resolverContenido` no lanza nunca.
-- **Validación de `packPrecios`**: enteros positivos, sin escalones vacíos,
-  consecutivos desde 1 (la **posición es la cantidad**), y **ningún pack más caro que
-  N veces el precio de 1** — si pasa eso, conviene comprar suelto y es un error de
-  carga. Las mismas funciones puras corren en el navegador (aviso instantáneo) y en
-  el servidor (que es el que manda).
-- **`sustantivoPack`** (`products.ts`): cómo se nombra cada ítem del pack
-  (`["funda", "fundas"]`). Por defecto **"unidad"/"unidades"**, que sirve para
-  cualquier producto. Antes estaba **hardcodeado en "fundas"** en cuatro lugares del
-  modal —incluida la `variante` que va al carrito y al mensaje de WhatsApp—, así que
-  una promo cargada sobre un cable habría dicho "3 fundas" en el pedido.
-  **No es editable desde el panel a propósito**: es redacción, va por código.
+- **Las validaciones son funciones puras que corren igual en el navegador** (aviso
+  instantáneo) **y en el servidor** (que es el que manda). La de los tramos está
+  descripta arriba, en "Precios por tramos de cantidad".
 
 ### ⚠️ El título NO cambia el nombre del carrito ni del WhatsApp
 
-Los productos que declaran **`cartName`** (hoy sólo la Silicone Case) siguen entrando
+Los productos que declaran **`cartName`** (hoy **ninguno**) siguen entrando
 al carrito y al mensaje de WhatsApp con ese nombre corto, aunque se les edite el
 título desde el panel. `cartName` existe justamente para que esa línea del pedido no
 se vaya de largo.
@@ -657,8 +734,9 @@ toca la generación del pedido.
 - ⚠️ **La foto anterior NUNCA se borra del Blob.** Los carritos abiertos guardan la
   URL en `localStorage`: si se borrara, mostrarían una imagen rota. Cada una pesa
   ~40 KB. Por lo mismo, "volver al código" sólo olvida la URL, no borra el blob.
-- **En las fundas cambia sólo la principal**: `imagenesPorOpcion` no se toca, así que
-  al elegir un color se sigue viendo la foto de ese color.
+- **En un producto con `imagenesPorOpcion` cambia sólo la principal** (hoy no hay
+  ninguno; eran las fundas): ese campo no se toca, así que al elegir un color se
+  sigue viendo la foto de ese color.
 
 ### ⚠️ Opciones nuevas: SÓLO se agregan, nunca se quitan
 
@@ -701,108 +779,102 @@ panel de stock y `validarPar` la rechazaría** como clave fantasma.
 
 ## 7. Estado actual y pendientes
 
-**Catálogo actual — 19 productos, 4 categorías** (en `products.ts`, en este orden).
-⚠️ **De los 19, hoy se ven 16**: `termos` sigue en modo "Próximamente" y sus 3
-productos están ocultos (ver sección 5). Siguen enteros en el archivo.
+**Catálogo actual — 6 productos, 2 categorías** (en `products.ts`, en este orden).
+Se ven **los 6**: `CATEGORIAS_PROXIMAMENTE` está vacía (ver sección 5).
 
 | Categoría (`category`) | Chip | # | Productos |
 |---|---|---|---|
-| `accesorios` | **Promos** | 5 | Silicone Case 11-17 ($5.000, promo por cantidad, sin stock) · **AirPods Pro 2 (sin cancelación de ruido)** $25.000 · **AirPods Pro 2 con cancelación de ruido + funda** $49.990 · Cable y cabezal $20.000 · **Promo templado + funda** $8.500 |
-| `vapers` | **Vapers** | 8 | **Vaper Recargable Pod - Negro** $35.000 con selector de `Sabor` · **Vaper Recargable 2 a 8** $20.000, sin selector — **nombres provisorios** (ver abajo). Todos **sin foto** |
-| `termos` | **Termos** | 3 | Termo Stanley 750ml en rosa, azul y blanco — $45.000, **sin foto** |
-| `accesorios-apple` | **Apple** | 3 | **Templado para iPhone** $4.500 (11 modelos) · **Funda de silicona iPhone 11** $5.000 (7 colores) · **Funda de silicona iPhone 12 y 12 Pro** $5.000 (14 colores) |
+| `tecnologia` | **Tecnología** | 5 | **Parlante Bluetooth portátil** $30.999 · **Auriculares inalámbricos con cancelación de ruido** $17.000 · **Pistola de agua eléctrica recargable** $21.999 · **Cargador completo** $12.999 · **Intercomunicador para casco** $21.999 |
+| `vapers` | **Vapers** | 1 | **Vaper Recargable** $20.000 — datos **provisorios**, **sin foto** (ver abajo) |
 
-La suma de los chips (5+8+3+3) **coincide** con "Ver todo" (19): ya no hay
-multi-categoría (ver sección 4).
+La suma de los chips (5+1) **coincide** con "Ver todo" (6): no hay multi-categoría
+(ver sección 4).
 
-### ⚠️ Los "Vaper Recargable 2 a 8" son nombres PROVISORIOS
+Los 5 de Tecnología tienen **precios por tramos de cantidad** (ver sección 6), sin
+selectores y sin badges. Tramos cargados en el código (`desde` → precio c/u; el de
+1 unidad es el precio de la tabla de arriba):
 
-Son 7 dispositivos recargables **sin líquido** a $20.000, cargados con nombres
-numerados porque el cliente todavía no pasó los reales. **Se completan desde el
-panel**, sin tocar código: es justamente el caso de uso para el que se construyó la
-edición de título, foto y descripción.
+| Producto | Tramos |
+|---|---|
+| `tec-parlante` | 3 → $29.500 · 5 → $27.500 |
+| `tec-auriculares` | 3 → $15.500 · 5 → $15.000 · 10 → $14.500 |
+| `tec-pistola-agua` | 2 → $20.999 · 5 → $18.999 · 10 → $17.999 |
+| `tec-cargador` | 3 → $10.999 · 5 → $9.999 · 10 → $8.999 · 30 → $7.999 · 50 → $6.999 |
+| `tec-intercomunicador` | 2 → $20.999 · 5 → $18.999 · 10 → $18.500 · 20 → $17.999 · 30 → $17.600 |
+| `vap-rec-2` | 2 → $18.000 · 5 → $15.000 — **TESTIGO**: no se aplican (regla legal) |
 
-El número hace de modelo mientras tanto: es presentable para el que compra y obvio
-para quien administra. **No llevan selector** — al no incluir líquido no hay sabor
-que elegir, así que su stock va en una sola fila con clave `""`.
+**Hoy ningún producto tiene selector de opciones**, ni `cartName`, ni `sinStock`,
+ni `imagenesPorOpcion`: los mecanismos siguen en el código, listos para cuando
+hagan falta.
 
-⚠️ **Sus ids son `vap-rec-2`…`vap-rec-8`, NO `vap-2`…`vap-8`.** Esos últimos fueron
-otros productos (los que se eliminaron al reactivar la categoría) y, si la base
-todavía tuviera sus filas viejas —misma clave `""`—, los nuevos **heredarían stock
-que nadie contó**. Con ids distintos, esas filas quedan como huérfanas y las limpia
-el SQL. **No renombrar los ids para "emprolijar".**
+### El reemplazo completo del catálogo (diciembre 2026)
 
-⚠️ **El "Templado para iPhone" comparte la foto** (`promo-templado-funda.webp`) con
-la **"Promo templado + funda"** de Promos: es el mismo vidrio. Ojo al borrar
-cualquiera de los dos — la imagen se queda mientras uno de ellos siga vivo.
-Conviven a propósito: aquella es el combo con funda; ésta es el templado **solo**.
+El rubro pasó de "vapers, termos Stanley y accesorios Apple" a **"tecnología y
+vapers"**. Se fue **todo** el catálogo anterior menos un vaper:
 
-**Vapers quedó con UN solo producto, a propósito.** Al reactivar la categoría se
-eliminaron los otros 7 (`vap-2`…`vap-8`: los otros dispositivos, los dos líquidos y
-el kit), con sus filas de stock. El que sobrevive sirve para **estrenar la edición
-desde el panel**: no tiene foto, así que subirle una es la prueba más visible.
+- **Eliminados**: las promos (`promo-silicone`, `promo-airpods-pro-2`,
+  `promo-airpods-anc`, `promo-cable-cabezal`, `promo-templado-funda`), las fundas
+  (`apl-funda-11`, `apl-funda-12`), el templado (`apl-templado`), los tres termos
+  (`ter-1`…`ter-3`), `vap-1` y `vap-rec-3`…`vap-rec-8`.
+- **Categorías**: `accesorios-apple` pasó a ser **`tecnologia`** (cambió el id, no
+  sólo la etiqueta). **Promos** (`accesorios`) y **Termos** (`termos`) desaparecieron
+  del tipo `Categoria`, de los chips, de `categories.tsx` y del interruptor de
+  "Próximamente". Un link viejo con `?cat=termos` cae solo en "Ver todo"
+  (`parsearFiltros` ignora lo que no reconoce).
+- **Imágenes**: se borraron las 26 de `public/images/` (fundas, AirPods, cable,
+  templado, silicone case). Quedan sólo las 5 nuevas.
+- **Textos del rubro**: pill del hero, tagline del navbar, subtítulo del hero, footer,
+  `SITE_TITLE` / `SITE_DESCRIPTION` / keywords de `layout.tsx` y la imagen OG.
+- **Ids nuevos `tec-*`** a propósito: no reusan ningún id eliminado, así no heredan
+  filas de stock viejas.
+- **El modal ya no dice "por pack"** en los productos sin selector (herencia de las
+  figuritas): dice "por unidad" y "Cantidad de unidades" siempre, salvo en una promo
+  por cantidad.
 
-⚠️ **Se eligió `vap-1` y no otro por un motivo concreto**: es el que lleva el
-testigo de la regla legal. Está marcado a propósito con `badges: ["oferta"]` y
-`precioAnterior: 42000`, y como los vapers no admiten promoción, **no muestra
-ninguna de las dos cosas**. Mientras la categoría estuvo oculta ese testigo no se
-podía observar; ahora sí. Si algún día le aparece un badge o un precio tachado,
-la regla se rompió. **No le saques esos dos campos.**
+### Fotos de Tecnología
 
-**Tiene un selector de `Sabor` con UN solo valor: `Mentol`.** Se le puso justamente
-para **estrenar la creación de opciones desde el panel**: sumarle un sabor es la
-prueba más directa de esa función.
+Procesadas a **800×800 WebP** con el criterio de siempre (foto entera + relleno de
+la misma foto desenfocada, blur 26, calidad 82: el mismo que aplica el panel). Las
+originales están en `Escritorio\Fotos luchi para web\`.
 
-⚠️ **En Argentina los únicos sabores autorizados son tabaco y mentol.** Agregar
-cualquier otro no es una mejora técnica: es una decisión del cliente y además está
-regulada. Por eso arranca con uno solo y los demás se suman a mano desde el panel.
+⚠️ **El intercomunicador es la excepción**: es un **render sobre fondo blanco**, y
+el relleno desenfocado dejaba arriba y abajo una mancha oscura del propio aparato.
+Va con **relleno blanco liso**. Si se reemplaza por una foto real, vuelve al
+criterio normal. Además es de **baja resolución** (500×319 de origen, ampliada):
+conviene una foto mejor.
 
-**Productos con selector de opciones** (el modal obliga a elegir antes de agregar, y
-la opción viaja al carrito y al mensaje de WhatsApp):
+⚠️ **El cargador NO lleva los watts**: el proveedor dice 35W pero la caja de la foto
+dice 20W. No publicar ningún número hasta que el cliente lo confirme.
 
-| Producto | Grupo | Valores |
-|---|---|---|
-| Cable y cabezal (Promos) | `Ficha` | `C - C` · `C - Lightning` |
-| Promo templado + funda | `Templado` | `9D` · `Anti espía` |
-| **Vaper Recargable Pod** | `Sabor` | 1: `Mentol` — arranca con uno solo a propósito (ver abajo) |
-| **Templado para iPhone** | `Modelo` | 11: iPhone 11 · 12 · 13 Pro Max · 14 Pro · 14 Pro Max · 15 · 15 Pro Max · 16 · 16 Pro · 16 Pro Max · 17 Pro Max |
-| **Funda iPhone 11** | `Color` | 7: Negro · Azul marino · Fucsia · Marrón · Naranja · Turquesa · Verde oliva |
-| **Funda iPhone 12 y 12 Pro** | `Color` | 14: Negro · Azul marino · Blanco · Borravino · Lila oscuro · Marrón · Morado · Naranja · Rojo desgastado · Rosado · Rosado claro · Verde · Verde agua · Verde militar |
+### ⚠️ El vaper: datos provisorios y TESTIGO de la regla legal
 
-⚠️ **`apl-funda-12` es UN producto, no dos.** El packaging de la foto dice literal
-**"12/12 PRO Case"**: es una sola funda que sirve para los dos modelos, un solo SKU y
-**una sola pila de stock**. Separarlo en "iPhone 12" e "iPhone 12 Pro" contaría el
-mismo stock físico dos veces. **No lo dividas.**
+Queda **un solo vaper**, `vap-rec-2`, un dispositivo recargable **sin líquido** a
+$20.000, sin selector (su stock va en una sola fila con clave `""`). El nombre
+pasó de "Vaper Recargable 2" a **"Vaper Recargable"** (solo, el número no tenía
+sentido); **el id se conservó** a propósito, así que si ya tenía stock o un título
+editado en la base, los sigue teniendo. **No renombrar el id para "emprolijar".**
 
-⚠️ **Las fundas por modelo conviven a propósito con la `Silicone Case` de Promos.**
-Aquella es la promo **por cantidad** (packs de 2, 3 y 4, sin elegir modelo ni color);
-estas son la **unidad suelta**, con modelo y color. Es el pendiente de "funda sola"
-que estaba anotado desde hace tiempo, no una duplicación por error.
+El nombre real, la foto y la descripción se cargan **desde el panel**, sin tocar
+código.
 
-El **"Verde"** a secas del 12/12 Pro convive con "Verde agua" y "Verde militar":
-viene así del cliente y **se dejó tal cual** a propósito.
+⚠️ **Es el TESTIGO de la regla legal** (antes lo era `vap-1`, que se eliminó). Está
+marcado a propósito con `badges: ["oferta"]` y `precioAnterior: 25000`, y como los
+vapers no admiten promoción, **no muestra ninguna de las dos cosas**, ni tampoco
+"¡Últimas N unidades!". Si algún día le aparece un badge, un precio tachado o la
+urgencia, la regla se rompió. **No le saques esos dos campos.**
 
-⚠️ **Los dos AirPods y por qué la aclaración va en el NOMBRE.** Conviven un
-**AirPods Pro 2 (sin cancelación de ruido)** a $25.000 y un **AirPods Pro 2 con
-cancelación de ruido + funda** a $49.990. A esa diferencia de precio, el comprador
-tiene que entender de una qué está pagando, y la descripción sola no alcanza porque en
-la card se corta a dos líneas. **El cliente confirmó que el de $25.000 no la tiene**;
-no es una suposición. **No sacar la aclaración del nombre.**
+**También tiene `tramos` cargados a propósito** (`2 → $18.000`, `5 → $15.000`) y
+**no se aplican**: cobra siempre $20.000 por unidad, sin tabla ni renglón de ahorro.
+Verificado en el navegador: 5 unidades = $100.000. En el panel, en vez del editor
+de tramos sale un aviso, y el servidor rechaza la acción.
 
-**"iPhone" en el nombre de la Silicone Case es a propósito.** El rubro se nombra
-"accesorios **Apple**" en todos lados (hero, footer, metadata), pero ese producto dice
-"(iPhone 11 al 17)" porque indica **qué modelos le entran**, no el rubro. Cambiarlo a
-"Apple 11 al 17" no significaría nada.
+Verificado en el navegador al hacer el reemplazo, inyectando stock falso: con 2
+unidades el parlante dice "¡Últimas 2 unidades!" y el vaper se queda en "Quedan 2",
+sin badge ni tachado ni en la card ni en el modal.
 
-**Accesorios Apple quedó con las dos fundas.** Se eliminó el producto **Cargadores**
-(`apl-3`, $11.400): era el que estaba sin specs porque el cliente nunca aclaró qué lo
-diferenciaba de la promo de $20.000. Ya entraron las **fundas por modelo** y el
-**templado solo**; falta el **cable solo**, esperando precio. No "arreglarlo"
-volviendo a poner `categoriasExtra` en las promos: eso ya se probó y se revirtió.
-
-⚠️ Al borrar `apl-3` **no se borró su imagen**: `cable-cabezal-usbc.webp` la
-**comparte** con "Cable y cabezal" de Promos, que se queda. Lo mismo con la constante
-`FICHAS_CABLE`, que ese producto sigue usando.
+⚠️ **En Argentina los únicos sabores autorizados son tabaco y mentol.** Si algún
+vaper vuelve a llevar selector de sabor, sumar otro no es una mejora técnica: es una
+decisión del cliente y además está regulada.
 
 Las descripciones de los vapers son **deliberadamente técnicas** (formato, batería,
 capacidad), sin adjetivos promocionales ni nada que invite al consumo. Es un producto
@@ -810,18 +882,16 @@ regulado: si se amplía, mantener ese tono.
 
 **Terminado** ✅
 
-- **Sistema de stock real** (Neon Postgres). **49 pares `(product_id, stock_key)`
-  válidos** sobre los 19 productos: los que no tienen selector llevan una sola fila con
-  clave `""`, y los **6 productos con selector** llevan **una por opción** (las 21 de
-  las fundas, las 11 del templado, `C - C` / `C - Lightning`, `9D` / `Anti espía` y el
-  `Mentol` de `vap-1`). Los marcados `sinStock` **no llevan ninguna**. La web muestra **"Quedan N" / "Agotado"** y **bloquea agregar** lo
-  agotado; mientras carga dice "Verificando stock…". `/api/stock` es **SOLO LECTURA**
-  (POST/PUT/DELETE → 405). **Fallar cerrado**: si la base no responde, todo se trata
-  como agotado — la **única** excepción es `sinStock`.
-  ⚠️ **`STOCK_GROUPS` sigue VACÍO**: las opciones de hoy llevan stock por cada valor,
-  que es el comportamiento por defecto. `STOCK_GROUPS` sólo hace falta para llevar el
-  stock con MENOS detalle que las opciones (ej. ofrecer 11 colores × 6 modelos pero
-  contar sólo por modelo). Se conserva para los celulares usados que vienen.
+- **Sistema de stock real** (Neon Postgres). Hoy son **6 pares `(product_id,
+  stock_key)` válidos**, uno por producto con clave `""` (ninguno tiene selector).
+  Un producto con selector lleva **una fila por opción**, y los marcados `sinStock`
+  **no llevan ninguna**. La web muestra **"Quedan N" / "Agotado"** y **bloquea
+  agregar** lo agotado; mientras carga dice "Verificando stock…". `/api/stock` es
+  **SOLO LECTURA** (POST/PUT/DELETE → 405). **Fallar cerrado**: si la base no
+  responde, todo se trata como agotado — la **única** excepción es `sinStock`.
+  ⚠️ **`STOCK_GROUPS` sigue VACÍO**: sólo hace falta para llevar el stock con MENOS
+  detalle que las opciones (ej. ofrecer 11 colores × 6 modelos pero contar sólo por
+  modelo). Se conserva para los celulares usados que vienen.
 - **Panel privado** en **`/admindistribucion`**, no enlazado y con `noindex`. Login con
   email + bcrypt, sesión **JWT en cookie `HttpOnly` + `Secure` + `SameSite=Lax`** de 7
   días. Permite **ver, editar, descontar (−1) y agotar**, con buscador. Los casilleros
@@ -835,6 +905,11 @@ regulado: si se amplía, mantener ese tono.
   ⚠️ **`vercel env pull` trae los valores sensibles REDACTADOS** como `[SENSITIVE]`:
   el `.env.local` que genera sirve para saber qué variables existen, **no** para
   correr con base ni con Blob en local. Para eso hay que poner los valores a mano.
+  ⚠️ **La única variable de base que lee el código es `DATABASE_URL`** (`db.ts`; nada
+  más abre conexión). El entorno **Preview** tiene su propia `DATABASE_URL`
+  apuntando a una **copia** de la base, así que lo que se guarda en Preview no toca
+  producción. **El Blob store sí es compartido**: una foto subida desde Preview queda
+  guardada en el mismo store (no pisa nada, pero queda).
 - **Auditoría técnica**: imágenes WebP + `next/image` (−83% de transferencia), Open
   Graph + Twitter cards con **imagen OG generada**, `metadataBase`, sitemap, diálogos
   accesibles (`role="dialog"`, Escape, focus trap), y `noopener,noreferrer` en todos
@@ -842,108 +917,82 @@ regulado: si se amplía, mantener ese tono.
 - **Rebrand a "Distribuidor Argentino KOI"** (Fase 1): nombre, metadata, imagen OG,
   favicon 🐟 e ícono de marca. Cero rastros del rubro viejo.
 - **Reestructura del catálogo** (Fase 2): fuera figuritas, álbumes e indumentaria;
-  entran 8 vapers y 3 termos; placeholder `SinFoto` para los productos sin imagen.
-  *(De esos 8 vapers hoy queda 1: ver el catálogo actual más arriba.)*
+  placeholder `SinFoto` para los productos sin imagen.
 - **Catálogo filtrable** (Fase 3): chips, precio, orden, contador, estado vacío único,
   URL con History API, arreglo del tirón, y `CardPrecio` extraído.
 - **Badges y ofertas** (Fase 4, ver sección 6): badges manuales, precio anterior
   tachado con el ahorro, "¡Últimas N unidades!" con umbral 3, la regla que excluye a
   los vapers, y la resolución aislada para migrarla al panel.
-- **Actualización de accesorios Apple**: fuera los protectores `apl-5`/`apl-6` y
-  fotos reasignadas.
-- **Catálogo con los datos del cliente** (última tanda):
-  - **Nuevos**: `promo-templado-funda` (Promo templado + funda, $8.500, selector de
-    templado) y `promo-airpods-anc` (AirPods Pro 2 con cancelación de ruido + funda,
-    $49.990).
-  - **Eliminados**: los protectores `apl-5`/`apl-6`, y el `apl-2` "AirPods" de $52.300
-    — era el más caro, el más vago y compartía foto con el de $25.000.
-  - **Selectores de opciones** en cable, cargadores y templado (ver tabla arriba).
-  - **Se sacó el `precioAnterior: 32000`** del AirPods de $25.000: era un ejemplo de
-    prueba que quedó publicado anunciando un descuento **que nunca existió**.
-  - **Fotos nuevas**: silicone case (las 4 fundas en tonos neutros), templado (render
-    del antiespía) y AirPods con cancelación de ruido.
 - **Agrupación por categoría en "Ver todo"** y arreglo del espacio vacío en mobile al
   cambiar de chip (ver secciones 4 y 5).
-- **Fundas de silicona por modelo, con imagen según el color** (ver sección 3):
-  `apl-funda-11` (7 colores) y `apl-funda-12` (14), a $5.000, con selector de **Color**
-  obligatorio y **stock por color**. Trajeron el sistema de `imagenesPorOpcion`: la
-  card muestra la **negra** y el modal cambia de foto al elegir. Las 21 fotos pasaron
-  de 2,6 MB de JPEG vertical a **734 KB** de WebP cuadrado.
+- **Imagen por variante** (`imagenesPorOpcion`, ver sección 3). La estrenaron las
+  fundas por color; hoy no la usa ningún producto, pero el mecanismo queda.
 - **Migración de paleta a "Grafito"** (ver sección 3): los 9 tokens + `--navy-3` +
   `--promo`/`--promo-ink`, los fondos translúcidos, las sombras en negro, el cian de
   promociones y la imagen OG. **25 lugares** pasaron de texto blanco a oscuro sobre
   el acento. Verificado midiendo el contraste de los **86 textos** de la home en el
   navegador: **cero** por debajo de AA. De paso se arregló el rótulo "Sin foto", que
   ya venía fallando en violeta (3.62:1) y ahora da 5.04:1.
-- **Panel de autogestión completo** (ver sección 6): además de descripciones y
-  precios por cantidad, ahora se editan el **título**, la **foto principal**
-  (subida a Vercel Blob, achicada en el navegador y reprocesada a 800×800 WebP) y se
-  pueden **agregar valores de opción** (un color a una funda), que crean su fila de
-  stock en 0. La ruta de stock del panel pasó a usar el **catálogo efectivo**.
-  ⚠️ Falta probar la creación de opciones **contra la base**: se verificó la lógica,
-  no la escritura real.
-- **Precio simple editable desde el panel** (ver sección 6): columna `precio`
-  (`integer`), `validarPrecio` (entero, positivo, tope $100.000.000), acción
-  `fijar-precio`, «Volver al código» y campo nuevo en el panel con previsualización
-  formateada. **No hizo falta tocar ningún componente**: la card, el modal, el filtro
-  y el orden ya leían el **catálogo efectivo**, así que alcanzó con sumar el campo a
-  `aplicarOverride`. Falla ABIERTO como el resto.
-  ⚠️ Igual que las opciones, **falta probar la escritura contra la base**: se
-  verificó la lógica ejecutándola, y el fallar-abierto en el navegador, pero el
-  `ALTER TABLE` y el guardado real recién corren al entrar al panel en Vercel.
-- **Contenido editable desde el panel** (descripciones y `packPrecios`, ver sección 6):
-  lógica pura + tabla `contenido_overrides` + endpoint público de solo lectura +
-  rutas privadas + sección nueva en `/admindistribucion`. **Falla ABIERTO.**
-  `/` sigue `○ Static`. La tabla **se crea sola** la primera vez que entrás al panel.
+- **Panel de autogestión completo** (ver sección 6): se editan **título**, **foto
+  principal** (subida a Vercel Blob, achicada en el navegador y reprocesada a
+  800×800 WebP), **descripción**, **precio**, **precios por cantidad** y se pueden
+  **agregar valores de opción**, que crean su fila de stock en 0. La ruta de stock
+  del panel usa el **catálogo efectivo**. Falla ABIERTO. `/` sigue `○ Static`.
+  ⚠️ Falta probar la creación de opciones y el guardado de precio **contra la
+  base**: se verificó la lógica, no la escritura real.
+- **Reemplazo completo del catálogo** (ver arriba): 6 productos, 2 categorías
+  (Tecnología y Vapers), 5 fotos nuevas, 26 imágenes viejas borradas, textos del
+  rubro actualizados, testigo de la regla legal movido a `vap-rec-2`. Verificado con
+  `tsc`, `build` (`/` sigue `○ Static`), `lint` (los 4 de siempre) y en el navegador:
+  chips, conteos, testigo, carrito y el mensaje de WhatsApp de punta a punta.
+- **Precios por tramos de cantidad** (ver sección 6): `tramos.ts`, escala congelada
+  en el carrito (cambio aditivo en `cart-context.tsx`, `confirmar()` intacto),
+  tabla en el modal, renglón en la card y en `/carrito`, ahorro **por unidad**,
+  editor en el panel con la regla de los vapers también en el servidor, y la vieja
+  promo por pack (`packPrecios`, `sustantivoPack`, `pack_precios`) **retirada**.
+  Verificado: 118 pruebas puras de `tramos.ts` / `validarTramos` / overrides; mismo
+  SHA-256 del `localStorage` para ítems sin tramos; en el navegador, 2 + 1 = 3 al
+  precio del tramo de 3, el testigo vaper, el renglón por unidad en modal y
+  `/carrito`, y el mensaje de WhatsApp (`Parlante x3 — $88.500`). El editor del
+  panel se probó en el navegador con la API simulada (en local no hay base ni
+  sesión).
+  ⚠️ **Falta probar la escritura real de tramos contra la base** (guardar, apagar con
+  `[]`, «Volver al código» y el rechazo del vaper). Lo natural es un deploy de
+  **Preview**, que tiene su propia copia de la base.
 
 **Pendiente** ⏳
 
-- [ ] **Reactivar Termos** cuando haya stock: sacarla de `CATEGORIAS_PROXIMAMENTE`
-  en `filtros.ts` (ver sección 5). Es sacar un string de una lista; no hay nada más
-  que revertir. *(Vapers ya se reactivó.)*
-- [ ] **Cargar el stock desde el panel.** Es el pendiente **más viejo y el más
-  urgente**: hasta que no se carguen, esos productos se ven **"Agotado"** en
-  producción. Aparecen con el badge **"SIN CARGAR"**; se cargan escribiendo el número
-  y dando Guardar. ⚠️ **No correr el seed**: les pondría 10 de relleno (ver sección 8).
+- [ ] **Cargar el stock de los productos nuevos desde el panel.** ⚠️ **URGENTE antes
+  de deployar el reemplazo de catálogo**: sin fila de stock, la web los muestra
+  **"Agotado"** (falla cerrado), o sea **toda la categoría Tecnología agotada**.
+  Aparecen con el badge **"SIN CARGAR"**; se cargan escribiendo el número y dando
+  Guardar. ⚠️ **No correr el seed**: les pondría 10 de relleno (ver sección 8).
 
-  | Producto | Claves a cargar |
+  | Producto | Clave a cargar |
   |---|---|
-  | `vap-1` | `Mentol` — ⚠️ **NO** `""`: al sumarle el selector cambió de clave |
-  | **`vap-rec-2`…`vap-rec-8`** | `""` (**7 filas**, una por dispositivo) |
-  | `ter-1`…`ter-3` | `""` (3 filas) |
-  | **`apl-templado`** | **11 filas**, una por modelo: `iPhone 11` · `iPhone 12` · `iPhone 13 Pro Max` · `iPhone 14 Pro` · `iPhone 14 Pro Max` · `iPhone 15` · `iPhone 15 Pro Max` · `iPhone 16` · `iPhone 16 Pro` · `iPhone 16 Pro Max` · `iPhone 17 Pro Max` |
-  | `promo-airpods-pro-2` | `""` |
-  | `promo-airpods-anc` | `""` |
-  | `promo-cable-cabezal` | `C - C` · `C - Lightning` |
-  | `promo-templado-funda` | `9D` · `Anti espía` |
-  | **`apl-funda-11`** | **7 filas**, una por color: `Negro` · `Azul marino` · `Fucsia` · `Marrón` · `Naranja` · `Turquesa` · `Verde oliva` |
-  | **`apl-funda-12`** | **14 filas**, una por color: `Negro` · `Azul marino` · `Blanco` · `Borravino` · `Lila oscuro` · `Marrón` · `Morado` · `Naranja` · `Rojo desgastado` · `Rosado` · `Rosado claro` · `Verde` · `Verde agua` · `Verde militar` |
+  | `tec-parlante` | `""` |
+  | `tec-auriculares` | `""` |
+  | `tec-pistola-agua` | `""` |
+  | `tec-cargador` | `""` |
+  | `tec-intercomunicador` | `""` |
+  | `vap-rec-2` | `""` — puede que ya la tenga, de cuando era uno de los 7 placeholders |
 
-  Son **49 filas** en total: 21 de las fundas, 11 del templado, 7 de los vapers
-  nuevos, 6 de las promos con selector, 1 del vaper con sabor y 3 de los termos.
-  Coincide con los pares válidos que genera `clavesDeStock` — es la misma lista que
-  usa el SQL de limpieza de más abajo.
+  Son **6 filas**: coinciden con los pares válidos que genera `clavesDeStock` y con
+  la lista del SQL de limpieza.
 
-- [ ] **Completar los 7 "Vaper Recargable 2 a 8" desde el panel**: nombre real, foto
-  y descripción, cuando el cliente los pase. No hace falta tocar código.
-- [ ] **Fotos reales** de los 8 vapers y los 3 termos (hoy muestran `SinFoto`). Alcanza
-  con agregar `image:` en `products.ts` — el placeholder deja de renderizarse solo.
-- [ ] **Foto del templado que muestre el combo completo.** Pasaron dos y ninguna sirve
-  del todo: la primera eran 5 fundas **sin templado**, la actual es un render del
-  **templado sin funda**. El producto es "funda + templado".
-- [ ] **Terminar los productos sueltos de Accesorios Apple**: ya entraron las **fundas
-  por modelo** y el **templado solo** ($4.500, 11 modelos); falta el **cable solo**,
-  esperando precio del cliente.
-- [ ] **Fundas de los modelos 13 en adelante.** Hoy sólo hay 11 y 12/12 Pro, porque son
-  los únicos con fotos. Cuando lleguen las del 13, 14, 15, 16 o 17, cada modelo se suma
-  como un producto más con el mismo patrón: fotos procesadas con relleno desenfocado,
-  la **negra como principal**, `options` con sus colores e `imagenesPorOpcion`. No hace
-  falta tocar ningún componente.
-- [ ] **Segunda pasada de limpieza de la base.** La primera **ya se corrió**: borró
-  **52 filas** y la comprobación dio **0** (ver abajo). Lo que quedó pendiente es una
-  pasada más, porque **después** de esa limpieza se crearon los 7 placeholders con ids
-  nuevos (`vap-rec-2`…`vap-rec-8`): las filas viejas de `vap-2`…`vap-8` siguen en la
-  tabla y ahora sí sobran. El SQL ya está regenerado con los 49 pares actuales.
+- [ ] **Confirmar los watts del cargador** con el cliente (proveedor: 35W; caja de la
+  foto: 20W). Hasta entonces la descripción no dice ninguno.
+- [ ] **Foto mejor del intercomunicador**: la actual es un render de 500×319,
+  ampliado. Lo ideal es una foto real de 900 px o más.
+- [ ] **Completar el vaper desde el panel**: nombre real, foto y descripción, cuando
+  el cliente los pase. No hace falta tocar código.
+- [ ] **Decidir el botón "Consultar por promos" del hero.** Con el catálogo nuevo no
+  hay ninguna promo activa (Tecnología no tiene ofertas y los vapers no las admiten),
+  y la categoría Promos ya no existe. El botón y su mensaje fijo
+  ("Hola! Quiero consultar por las promos activas.") **se dejaron como estaban** porque
+  cambiarlos es una decisión de redacción del cliente.
+- [ ] **Limpieza de la base** (ver abajo): el SQL ya está regenerado con los 6 pares
+  actuales. Con el reemplazo, casi todo lo que hay en la tabla sobra.
 - [ ] **Panel aparte para la prima del cliente** — *planificado, sin empezar*. Es ella
   la que vende, así que necesita **descontar stock** sin que eso implique darle el panel
   entero. La idea es un panel **propio**, con **cuenta propia** (su usuario en
@@ -965,17 +1014,23 @@ regulado: si se amplía, mantener ese tono.
   - **Fichas técnicas y comparador**: hoy `Product` no tiene dónde guardar specs
     (memoria, batería, estado). Habría que sumar un campo estructurado y una vista de
     comparación. **No hay nada hecho de esto.**
+- [ ] **Carpeta `mockup/`**: tiene los HTML de diseño de la época de las figuritas
+  ("Argentina Distributor", "Paquetes de Figuritas", "Accesorios Apple"). No los usa el
+  sitio, pero Tailwind los escanea (ver sección 11). Se dejaron porque borrarlos no
+  era parte de ningún pedido; si ya no sirven de referencia, se pueden eliminar.
 
 **Limpieza de la base**: quedan filas huérfanas de productos borrados y de productos
-que **cambiaron de clave** al sumarles un selector (antes tenían una fila `""`, ahora
-una por opción). No molestan —nadie las lee, todo se arma desde el catálogo— pero si
-se quiere dejar prolijo:
+que **cambiaron de clave** al sumarles un selector. No molestan —nadie las lee, todo
+se arma desde el catálogo— pero si se quiere dejar prolijo:
 
-> **✅ Ya se corrió una vez**: se borraron **52 filas** y la consulta de comprobación
-> devolvió **0**. **Pero volvió a haber huérfanas después**, y no por un error del SQL:
-> los 7 placeholders se crearon con ids nuevos (`vap-rec-2`…`vap-rec-8`) justamente
-> para **no heredar** el stock de los `vap-2`…`vap-8` viejos, así que esas filas viejas
-> quedaron sin dueño a propósito. Falta la segunda pasada con el SQL ya regenerado.
+> **Historia**: la primera pasada borró **52 filas** y la comprobación dio **0**.
+> Después se crearon los 7 placeholders `vap-rec-*` y, con el **reemplazo completo
+> del catálogo**, quedaron sin dueño las filas de **todos** los productos eliminados.
+> Las que se conocen por el catálogo anterior son **48**: las 21 de las fundas, las 11
+> del templado, 2 del cable, 2 del templado + funda, los 2 AirPods, los 3 termos, el
+> `Mentol` de `vap-1` y los `vap-rec-3`…`vap-rec-8`. A eso se suman las que hubieran
+> quedado de antes (por ejemplo los `vap-2`…`vap-8` viejos). El SQL las cubre a todas
+> sin necesidad de listarlas.
 
 ⚠️ **NO borrar con una lista de ids anotada a mano.** Se fue desactualizando cada vez
 que se eliminó un producto o cambió una clave, y para cuando hizo falta usarla ya no
@@ -983,12 +1038,14 @@ era confiable. El SQL correcto **se genera desde el catálogo**: se arma la list
 pares `(product_id, stock_key)` válidos con `clavesDeStock()` y se borra todo lo que
 no esté ahí. Así cubre solo, sin acordarse de nada:
 
-- productos eliminados (`apl-1`…`apl-6`, `promo-1/2/3`, los 7 vapers, el rubro viejo);
+- productos eliminados;
 - productos que **cambiaron de clave** al sumarles un selector;
 - productos con `sinStock` que nunca deberían tener fila.
 
 El archivo **`limpieza-stock.sql`** de la raíz tiene las cuatro consultas listas
-(mirar → resumen → borrar → comprobar). Se corre en el **SQL Editor de Neon**.
+(mirar → resumen → borrar → comprobar) y, aparte, dos **opcionales** para los
+overrides de contenido de productos eliminados (mirar, y un borrado comentado). Se
+corre en el **SQL Editor de Neon**, de a un bloque.
 
 Para regenerarlo cuando vuelva a cambiar el catálogo, la receta es: recorrer
 `products`, sacar `clavesDeStock(p)` de cada uno, y armar un `WITH validos (...)
@@ -1011,18 +1068,22 @@ AS (VALUES ...)` con esos pares.
 - **Editar fotos, textos y precios**: en el mismo panel, sección
   **"Fotos, textos y precios"**. Cada campo dice si está **DEL CÓDIGO** o
   **EDITADO**, muestra el valor de `products.ts` como referencia cuando lo pisaste, y
-  tiene **"Volver al código"** para borrar el override. Los escalones se agregan y se
-  quitan de a uno; **la posición es la cantidad**, así que quitar el del medio
-  renumera los de abajo. Guardar con la lista vacía **apaga** la promo (queda como
-  "PROMO APAGADA"). Ver sección 6.
+  tiene **"Volver al código"** para borrar el override. Ver sección 6.
+- **Precios por cantidad**: mismo panel, debajo del precio. Cada fila es
+  **"Desde N unidades · $X c/u"**; se agregan y se quitan de a una, en cualquier
+  orden (se guardan ordenadas, y quitar una del medio **no** corre a las demás). El
+  precio de 1 unidad es el campo **Precio** de arriba. Abajo se ve cómo queda
+  ("1 u. $30.999 · 3+ $29.500 (−5%) …"). Guardar con la lista vacía **apaga** los
+  tramos (queda como **"APAGADOS"**). En los vapers no hay editor: sale un aviso.
   ⚠️ **La tabla `contenido_overrides` se crea sola** al entrar al panel; no hay que
   correr ningún seed.
 - **Cambiar el precio de un producto**: mismo lugar, campo **Precio**. Va en pesos
   enteros, sin centavos ni puntos — se escribe `35000` y al lado se ve `$35.000`
   para confirmar que el número es el que se quiso poner. Se refleja al instante en
   la card, el modal, el filtro y el orden.
-  ⚠️ **No cambia los carritos ya abiertos** (ver sección 6), y en la Silicone Case
-  **convive** con los precios por cantidad en vez de reemplazarlos.
+  ⚠️ **No cambia los carritos ya abiertos** (ver sección 6). Es también el precio
+  de **1 unidad** de los tramos: los descuentos se calculan contra él, y si un
+  tramo queda igual o más caro, el panel lo avisa en ámbar y la web lo descarta.
 - **El cliente todavía NO tiene acceso al panel** (decisión de negocio: las
   actualizaciones las hago yo y se cobran aparte). Ni siquiera sabe que existe.
 - **Si algún día se le da el panel al cliente**: conviene antes revisar los textos y la
@@ -1120,6 +1181,11 @@ Si alguna vez molesta, es una decisión aparte y hay que resolver la hidratació
   por el "fallar cerrado", **todo se ve agotado**. Para probar con stock hay que crear
   un `.env.local` (ya cubierto por `.gitignore`) con `DATABASE_URL`, y sumar
   `ADMIN_USERS` + `AUTH_SECRET` si además se quiere entrar al panel.
+  ⚠️ Con el `.env.local` que trae `vercel env pull`, el **panel no abre en local**:
+  `AUTH_SECRET` llega como `[SENSITIVE]` (11 caracteres) y el código exige 32, así
+  que ninguna sesión se puede verificar. Para probar sólo la interfaz del panel se
+  puede montar `PanelContenido` en una página temporal con `fetch` simulado (y
+  borrarla después).
   En cambio `/api/contenido` también devuelve 503 sin base, pero **no se nota**: por
   el "fallar abierto" la web muestra los textos y precios de `products.ts`. Los 503 de
   la consola en local son esperados.

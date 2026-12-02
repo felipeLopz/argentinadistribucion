@@ -14,7 +14,7 @@ import { ImageResponse } from "next/og";
    con él.
    ══════════════════════════════════════════════════════════════ */
 
-export const alt = "Distribuidor Argentino KOI — Vapers, Termos y Accesorios Apple";
+export const alt = "Distribuidor Argentino KOI — Tecnología y Vapers";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -73,7 +73,7 @@ export default function OpengraphImage() {
             color: GOLD_L,
           }}
         >
-          VAPERS · TERMOS · APPLE
+          TECNOLOGÍA · VAPERS
         </div>
 
         {/* Nombre de la tienda. Va en dos líneas y con "KOI" destacado: en una

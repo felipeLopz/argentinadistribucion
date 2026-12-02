@@ -5,7 +5,7 @@ import {
   validarNombre,
   validarDescripcion,
   validarPrecio,
-  validarPackPrecios,
+  validarTramos,
   validarValorOpcion,
   normalizarValor,
   aplicarOverride,
@@ -17,13 +17,14 @@ import {
   fijarNombre,
   fijarDescripcion,
   fijarPrecio,
-  fijarPackPrecios,
+  fijarTramos,
   fijarOpcionesExtra,
   borrarOverride,
   type CampoContenido,
 } from "@/lib/contenido-db";
 import { clavesDeStock } from "@/lib/stock-config";
 import { crearFilasSiFaltan } from "@/lib/stock";
+import { admitePromocion } from "@/lib/promos";
 
 /* ══════════════════════════════════════════════════════════════
    /api/admindistribucion/contenido — título, foto, descripción, precio,
@@ -86,21 +87,27 @@ export async function GET() {
         imagenCodigo: p.image ?? null,
         descripcionCodigo: p.description,
         precioCodigo: p.price ?? null,
-        /* true en las fundas: tienen una foto por color. El panel lo avisa,
+        /* true en los productos con una foto por color (hoy ninguno). El panel lo avisa,
            porque subir una foto ahí cambia SÓLO la principal. */
         tieneFotosPorOpcion: !!p.imagenesPorOpcion,
-        packPreciosCodigo: p.packPrecios ?? null,
+        /* Tramos de precio por cantidad del código (sin el de 1 unidad,
+           que es siempre el precio). */
+        tramosCodigo: p.tramos ?? null,
+        /* false en los vapers: no admiten precios por cantidad (regla
+           legal). El panel muestra un aviso en vez del editor, y el POST
+           rechaza la acción igual, por si alguien la manda a mano. */
+        admiteTramos: admitePromocion(p),
         /* El nombre corto con el que el ítem entra al carrito y al mensaje
            de WhatsApp, si el producto lo define. El panel lo muestra como
            aviso: editar el título NO cambia ese nombre. */
         cartName: p.cartName ?? null,
         /* Overrides guardados. null = sin override (manda el código).
-           packPreciosOverride: [] = "sin promo" explícito. */
+           tramosOverride: [] = "sin precios por cantidad" explícito. */
         nombreOverride: fila?.nombre ?? null,
         imagenOverride: fila?.imagen ?? null,
         descripcionOverride: fila?.descripcion ?? null,
         precioOverride: fila?.precio ?? null,
-        packPreciosOverride: fila?.pack_precios ?? null,
+        tramosOverride: fila?.tramos ?? null,
         actualizado: fila?.updated_at ?? null,
         por: fila?.updated_by ?? null,
       };
@@ -174,15 +181,33 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, precio: v.valor });
     }
 
-    if (accion === "fijar-pack") {
-      const v = validarPackPrecios(cuerpo.packPrecios);
+    if (accion === "fijar-tramos") {
+      /* ⚠️ Regla legal: los vapers no llevan precios por cantidad. Se
+         rechaza ANTES de validar, y no sólo se esconde el editor: la web
+         igual los ignoraría (`escalaDe`), pero no se guarda en la base algo
+         que nunca se puede mostrar. */
+      if (!admitePromocion(producto)) {
+        console.warn(`[admin/contenido] tramos rechazados en ${productId} (vaper) por ${email}`);
+        return NextResponse.json(
+          {
+            ok: false,
+            error:
+              "Los vapers no pueden tener precios por cantidad: son productos con nicotina y su promoción está regulada.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const v = validarTramos(cuerpo.tramos);
       if (!v.ok) return NextResponse.json({ ok: false, error: v.error }, { status: 400 });
 
-      await fijarPackPrecios(productId, v.valor, email);
+      await fijarTramos(productId, v.valor, email);
       console.info(
-        `[admin/contenido] packPrecios de ${productId} -> [${v.valor.join(", ")}] por ${email}`
+        `[admin/contenido] tramos de ${productId} -> [${v.valor
+          .map((t) => `${t.desde}:${t.precio}`)
+          .join(", ")}] por ${email}`
       );
-      return NextResponse.json({ ok: true, packPrecios: v.valor });
+      return NextResponse.json({ ok: true, tramos: v.valor });
     }
 
     /* ─── Agregar un valor de opción ───
@@ -294,13 +319,13 @@ export async function POST(request: Request) {
         campo !== "imagen" &&
         campo !== "descripcion" &&
         campo !== "precio" &&
-        campo !== "packPrecios"
+        campo !== "tramos"
       ) {
         return NextResponse.json(
           {
             ok: false,
             error:
-              "Sólo se puede volver al código en «nombre», «imagen», «descripcion», «precio» o «packPrecios».",
+              "Sólo se puede volver al código en «nombre», «imagen», «descripcion», «precio» o «tramos».",
           },
           { status: 400 }
         );

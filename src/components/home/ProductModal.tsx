@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, MessageCircle, ShoppingCart, Check, Star, Truck, Ban, Package, AlertTriangle, Tag } from "lucide-react";
+import { X, MessageCircle, ShoppingCart, Check, Star, Truck, Ban, Package, Tag } from "lucide-react";
 import { imagenDeOpciones, type Product } from "@/lib/products";
 import ElegirWhatsApp from "./ElegirWhatsApp";
 import { useCart } from "@/lib/cart-context";
@@ -14,6 +14,7 @@ import { categoryTitles } from "./categories";
 import SinFoto from "./SinFoto";
 import BadgeProducto from "./BadgeProducto";
 import { usePromocion } from "@/hooks/use-promocion";
+import { escalaDe, precioDeEscala, proximoTramo, porcentajeDescuento } from "@/lib/tramos";
 
 /* ═══════════════════════════════════════════════
    PRODUCT MODAL — Panel deslizante con detalle del producto
@@ -33,23 +34,19 @@ export default function ProductModal({
   const [opciones, setOpciones] = useState<Record<string, string>>({});
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
-  const [avisoTope, setAvisoTope] = useState(false);
 
   const precioUnitario = product?.price ?? 0;
 
-  /* ─── Promo por cantidad (pack) ───
-     El precio NO es unitario: sale de la tabla packPrecios según cuántas
-     unidades entran al pack. Pasado el tope se deriva a WhatsApp. */
-  const packPrecios = product?.packPrecios;
-  const esPromoPack = !!packPrecios && packPrecios.length > 0;
-  const topePack = packPrecios?.length ?? 0;
-  /* Con qué palabra se nombra cada ítem del pack. Genérico por defecto,
-     para que una promo cargada desde el panel no diga "3 fundas". */
-  const sustantivoPack = product?.sustantivoPack ?? ["unidad", "unidades"];
+  /* ─── Precios por tramos de cantidad (ver tramos.ts) ───
+     El precio POR UNIDAD baja al llegar a ciertas cantidades. `escalaDe`
+     ya aplica la regla de los vapers: en un vaper es null aunque tenga
+     tramos cargados, así que no se ve la tabla ni cambia el precio. */
+  const escala = product ? escalaDe(product) : null;
+  const precioPorUnidad = escala
+    ? precioDeEscala(escala, cantidad) ?? precioUnitario
+    : precioUnitario;
 
-  const subtotal = esPromoPack
-    ? packPrecios![Math.min(Math.max(cantidad, 1), topePack) - 1]
-    : precioUnitario * cantidad;
+  const subtotal = precioPorUnidad * cantidad;
 
   /* ─── Foto que se está mostrando ───
      En los productos con foto por variante (las fundas) cambia al elegir
@@ -86,23 +83,21 @@ export default function ProductModal({
      TOTAL del producto, igual que la card, para que digan lo mismo.
      Va antes de cualquier return temprano: el orden no debe cambiar. */
   const promo = usePromocion(product, product && conStock ? stockTotal(product.id) : null);
-  /* Tope del selector: el stock disponible, o el tope del pack en las
-     promos por cantidad. Sin control de stock, no hay techo. */
+  /* Tope del selector: el stock disponible. Sin control de stock, no hay
+     techo. */
   const stock = !conStock ? Number.MAX_SAFE_INTEGER : stockActual ?? 1;
 
-  /* Variante auto-descriptiva que se guarda en el carrito y va al WhatsApp:
-     "Negro" (opciones) · "3 fundas" (promo por cantidad) · "" (sin nada).
+  /* El renglón que invita a llevar más: sólo si hay un tramo siguiente y
+     el stock alcanza para llegar. Agotado apaga la promoción (como el
+     badge y la oferta), y sin dato de stock no se promete nada. */
+  const siguiente = escala && product ? proximoTramo(product, cantidad) : null;
+  const mostrarSiguiente =
+    !!siguiente && !agotado && (!conStock || (stockActual !== null && siguiente.desde <= stockActual));
 
-     El sustantivo sale de `sustantivoPack` y NO está hardcodeado, porque
-     ahora una promo por cantidad se puede cargar desde el panel sobre
-     cualquier producto: un cable diría "3 fundas" en el carrito y en el
-     mensaje de WhatsApp. Para la Silicone Case el texto es idéntico al de
-     antes, porque su sustantivo es exactamente ["funda", "fundas"].
-     En la promo es lo que le da identidad propia a cada pack: dos packs de
-     distinto tamaño son dos ítems separados en el carrito. */
-  const variante = esPromoPack
-    ? `${cantidad} ${cantidad === 1 ? sustantivoPack[0] : sustantivoPack[1]}`
-    : tieneOpciones
+  /* Variante auto-descriptiva que se guarda en el carrito y va al WhatsApp:
+     "Negro" (opciones) · "" (sin nada). Con tramos NO cambia: la cantidad
+     va aparte y el precio sale de la escala. */
+  const variante = tieneOpciones
     ? grupos.map((g) => opciones[g.label]).join(" - ")
     : "";
 
@@ -119,12 +114,10 @@ export default function ProductModal({
     setOpciones({});
     setCantidad(1);
     setAgregado(false);
-    setAvisoTope(false);
   }, [product?.id]);
 
   /* La cantidad nunca puede superar el stock disponible.
-     Los productos sin stock quedan afuera: su cantidad la manda el usuario
-     (y en las promos, el tope del pack). */
+     Los productos sin stock quedan afuera: su cantidad la manda el usuario. */
   useEffect(() => {
     if (!conStock) return;
     if (stockActual !== null && stockActual > 0) {
@@ -134,51 +127,31 @@ export default function ProductModal({
     }
   }, [stockActual, conStock]);
 
-  const restar = () => {
-    setAvisoTope(false);
-    setCantidad((c) => Math.max(1, c - 1));
-  };
+  const restar = () => setCantidad((c) => Math.max(1, c - 1));
 
-  const sumar = () => {
-    /* Promo: el pack no pasa de su tope. Al intentarlo, se avisa y se
-       ofrece WhatsApp en vez de dejar armar un pack sin precio. */
-    if (esPromoPack && cantidad >= topePack) {
-      setAvisoTope(true);
-      return;
-    }
-    setCantidad((c) => Math.min(stock, c + 1));
-  };
+  const sumar = () => setCantidad((c) => Math.min(stock, c + 1));
 
   const agregarAlCarrito = () => {
-    /* La promo entra como UN ítem con el precio del pack ya resuelto: el
-       carrito solo hace precio × cantidad, y acá la cantidad es 1 pack.
-
-       La foto que se guarda es la del COLOR ELEGIDO, no la principal: el
+    /* La foto que se guarda es la del COLOR ELEGIDO, no la principal: el
        ítem ya dice "Fucsia" en la variante, y mostrarle la funda negra al
        lado sería contradecirse. Se resuelve ACÁ, antes de llamar a
        `addItem`, para no tocar la lógica del carrito: el carrito sigue
        guardando un string y sin saber que existen fotos por variante. */
-    addItem(
-      esPromoPack
-        ? {
-            productId: product!.id,
-            name: product!.cartName ?? product!.name,
-            /* El carrito guarda un string; "" = todavía sin foto, y las
-               vistas del carrito muestran el placeholder. */
-            image: imagenActual ?? "",
-            price: subtotal,
-            variante,
-            cantidad: 1,
-          }
-        : {
-            productId: product!.id,
-            name: product!.cartName ?? product!.name,
-            image: imagenActual ?? "",
-            price: product!.price!,
-            variante,
-            cantidad,
-          }
-    );
+    addItem({
+      productId: product!.id,
+      name: product!.cartName ?? product!.name,
+      /* El carrito guarda un string; "" = todavía sin foto, y las vistas
+         del carrito muestran el placeholder. */
+      image: imagenActual ?? "",
+      /* Con tramos, el precio del tramo que corresponde a la cantidad, y
+         la escala completa para que el carrito lo recalcule si después
+         cambia la cantidad (ver cart-context). Sin tramos, el ítem queda
+         EXACTAMENTE como antes: sin el campo `escala`. */
+      price: escala ? precioPorUnidad : product!.price!,
+      variante,
+      cantidad,
+      ...(escala ? { escala } : {}),
+    });
     setAgregado(true);
     setTimeout(() => setAgregado(false), 2000);
   };
@@ -187,16 +160,9 @@ export default function ProductModal({
      sabe a qué número abrir. El texto no cambió al sumar el segundo
      número: lo único que se movió es quién dispara el `window.open`. */
 
-  /* En la promo la variante ya dice cuántas unidades son ("3 fundas"),
-     así que no se repite el "x3". */
   const mensajeConsulta = !product
     ? ""
-    : esPromoPack
-      ? `Hola! Quiero consultar sobre: ${product.name} — ${variante} — $${subtotal.toLocaleString("es-AR")}`
-      : `Hola! Quiero consultar sobre: ${product.name}${variante ? ` - ${variante}` : ""} — x${cantidad} — $${subtotal.toLocaleString("es-AR")}`;
-
-  /* Aviso de tope: se pasa de la promo, se cierra por WhatsApp */
-  const mensajePorMas = `Hola! Quiero hacer precio por más de ${topePack} silicone case.`;
+    : `Hola! Quiero consultar sobre: ${product.name}${variante ? ` - ${variante}` : ""} — x${cantidad} — $${subtotal.toLocaleString("es-AR")}`;
 
   const categoriaLabel = product ? categoryTitles[product.category] ?? product.category : "";
 
@@ -338,66 +304,27 @@ export default function ProductModal({
 
               {/* Resto del detalle */}
               <div className="space-y-5 px-5 py-4">
-                {/* Precio. En la promo por cantidad no hay un precio único:
-                    va la TABLA completa, con la fila elegida resaltada. */}
-                {esPromoPack ? (
-                  <div className="rounded-2xl border border-[var(--line)] bg-white/[0.03] p-4">
-                    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
-                      <Tag className="h-4 w-4 text-[var(--gold)]" />
-                      Precio por cantidad
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {packPrecios!.map((precio, i) => {
-                        const n = i + 1;
-                        const elegida = n === cantidad;
-                        return (
-                          <li
-                            key={n}
-                            aria-current={elegida ? "true" : undefined}
-                            className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm transition-colors ${
-                              elegida
-                                ? "border-[var(--blue-l)] bg-[rgba(196,191,183,0.15)] text-white"
-                                : "border-transparent text-[var(--mut)]"
-                            }`}
-                          >
-                            <span className="font-semibold">
-                              {n} {n === 1 ? sustantivoPack[0] : sustantivoPack[1]}
-                            </span>
-                            <span className={`font-extrabold tabular-nums ${elegida ? "text-white" : "text-[var(--ink)]"}`}>
-                              ${precio.toLocaleString("es-AR")}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    <p className="mt-3 text-[11px] leading-relaxed text-[var(--mut)]">
-                      El precio es por el pack completo. ¿Querés más de {topePack}?
-                      Podés sumar otro pack, o consultarnos para hacer precio.
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="flex items-end gap-3">
-                      <span className="text-3xl font-black text-white">
-                        ${precioUnitario.toLocaleString("es-AR")}
-                      </span>
-                      {/* Precio viejo tachado, cuando hay oferta */}
-                      {promo.oferta && !agotado && (
-                        <span className="mb-1 text-base font-semibold text-[var(--promo)] line-through">
-                          ${promo.oferta.anterior.toLocaleString("es-AR")}
-                        </span>
-                      )}
-                      <span className="mb-0.5 text-sm text-[var(--mut)]">
-                        {tieneOpciones ? "por unidad" : "por pack"}
-                      </span>
-                    </div>
+                {/* Precio de 1 unidad. Con tramos, la tabla va más abajo,
+                    pegada al selector de cantidad. */}
+                <div>
+                  <div className="flex items-end gap-3">
+                    <span className="text-3xl font-black text-white">
+                      ${precioUnitario.toLocaleString("es-AR")}
+                    </span>
+                    {/* Precio viejo tachado, cuando hay oferta */}
                     {promo.oferta && !agotado && (
-                      <span className="mt-2 inline-flex rounded-[8px] bg-[rgba(63,184,196,0.14)] px-3 py-1.5 text-[13px] font-bold text-[var(--promo)]">
-                        Ahorrás ${promo.oferta.ahorro.toLocaleString("es-AR")} ({promo.oferta.porcentaje}%)
+                      <span className="mb-1 text-base font-semibold text-[var(--promo)] line-through">
+                        ${promo.oferta.anterior.toLocaleString("es-AR")}
                       </span>
                     )}
+                    <span className="mb-0.5 text-sm text-[var(--mut)]">por unidad</span>
                   </div>
-                )}
+                  {promo.oferta && !agotado && (
+                    <span className="mt-2 inline-flex rounded-[8px] bg-[rgba(63,184,196,0.14)] px-3 py-1.5 text-[13px] font-bold text-[var(--promo)]">
+                      Ahorrás ${promo.oferta.ahorro.toLocaleString("es-AR")} ({promo.oferta.porcentaje}%)
+                    </span>
+                  )}
+                </div>
 
                 {/* Info de envío */}
                 <div className="flex items-center gap-2 text-sm text-[var(--mut)]">
@@ -471,13 +398,60 @@ export default function ProductModal({
                   );
                 })}
 
+                {/* Tabla de precios por cantidad, con la fila que rige para la
+                    cantidad elegida resaltada. Va pegada al selector para que
+                    se vea cambiar al sumar o restar. Agotado la apaga, igual
+                    que apaga la oferta. */}
+                {escala && !agotado && (
+                  <div className="rounded-2xl border border-[var(--line)] bg-white/[0.03] p-4">
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-white">
+                      <Tag className="h-4 w-4 text-[var(--gold)]" />
+                      Precio por cantidad
+                    </h3>
+                    <ul className="space-y-1.5">
+                      {escala.map((t, i) => {
+                        const proximo = escala[i + 1];
+                        const hasta = proximo ? proximo.desde - 1 : null;
+                        const rango =
+                          hasta === null
+                            ? `${t.desde} o más`
+                            : hasta === t.desde
+                            ? `${t.desde} ${t.desde === 1 ? "unidad" : "unidades"}`
+                            : `${t.desde} a ${hasta} unidades`;
+                        const elegida = cantidad >= t.desde && (hasta === null || cantidad <= hasta);
+                        const descuento = porcentajeDescuento(escala[0].precio, t.precio);
+                        return (
+                          <li
+                            key={t.desde}
+                            aria-current={elegida ? "true" : undefined}
+                            className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-sm transition-colors ${
+                              elegida
+                                ? "border-[var(--blue-l)] bg-[rgba(196,191,183,0.15)] text-white"
+                                : "border-transparent text-[var(--mut)]"
+                            }`}
+                          >
+                            <span className="font-semibold">{rango}</span>
+                            <span className="flex items-baseline gap-2">
+                              {descuento > 0 && (
+                                <span className="text-[11px] font-semibold text-[var(--mut)]">−{descuento}%</span>
+                              )}
+                              <span className={`font-extrabold tabular-nums ${elegida ? "text-white" : "text-[var(--ink)]"}`}>
+                                ${t.precio.toLocaleString("es-AR")}
+                              </span>
+                              <span className="text-[11px] text-[var(--mut)]">c/u</span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
                 {/* Selector de cantidad */}
                 <div>
                   <label className="mb-3 flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
                     <Package className="h-4 w-4 text-[var(--blue-l)]" />
-                    {esPromoPack
-                      ? `Cantidad de ${sustantivoPack[1]}`
-                      : `Cantidad de ${tieneOpciones ? "unidades" : "packs"}`}
+                    Cantidad de unidades
                   </label>
                   <div className={`flex items-center gap-4${!puedeAgregar ? " pointer-events-none opacity-40" : ""}`}>
                     <div className="flex items-center">
@@ -501,38 +475,28 @@ export default function ProductModal({
                     </div>
                     <div className="flex-1 text-right">
                       <p className="text-xs text-[var(--mut)]">
-                        {esPromoPack ? "Precio del pack" : "Subtotal"}
+                        Subtotal
                       </p>
                       <p className="text-2xl font-black text-white">${subtotal.toLocaleString("es-AR")}</p>
+                      {escala && (
+                        <p className="text-[11px] tabular-nums text-[var(--mut)]">
+                          {cantidad} × ${precioPorUnidad.toLocaleString("es-AR")}
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* Tope de la promo: no se arma un pack más grande, se
-                      deriva a WhatsApp para arreglar precio. */}
-                  {avisoTope && (
-                    <div
-                      role="alert"
-                      className="mt-3 rounded-2xl border border-[var(--gold)]/50 bg-[rgba(184,179,171,0.12)] p-4"
-                    >
-                      <p className="flex items-start gap-2 text-sm font-bold text-[var(--gold-l)]">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                        Sobrepasaste la promo
-                      </p>
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--mut)]">
-                        La promo llega hasta {topePack} {sustantivoPack[1]} por pack. Si querés hacer
-                        precio con más, consultanos por WhatsApp. También podés agregar
-                        este pack y armar otro.
-                      </p>
-                      <ElegirWhatsApp
-                        mensaje={mensajePorMas}
-                        hacia="arriba"
-                        className="mt-3 flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-sm font-bold text-white transition hover:-translate-y-px hover:brightness-110"
-                      >
-                        <MessageCircle className="h-4 w-4" />
-                        Consultar por más de {topePack}
-                      </ElegirWhatsApp>
-                    </div>
+                  {/* Invitación a llevar más: un renglón sobrio, sin signos
+                      de exclamación. Sólo la cifra del ahorro va en cian, que
+                      es uno de sus cuatro usos reservados ("el ahorro"). */}
+                  {mostrarSiguiente && siguiente && (
+                    <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--mut)]">
+                      Llevando {siguiente.desde} pagás ${siguiente.precio.toLocaleString("es-AR")} c/u · ahorrás{" "}
+                      <span className="font-bold text-[var(--promo)]">${siguiente.ahorroPorUnidad.toLocaleString("es-AR")}</span>{" "}
+                      c/u
+                    </p>
                   )}
+
                 </div>
 
                 {/* Descripción completa */}

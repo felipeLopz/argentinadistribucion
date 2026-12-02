@@ -1,10 +1,11 @@
 import type { Product } from "./products";
+import type { Tramo } from "./tramos";
 
 /* ══════════════════════════════════════════════════════════════
    CONTENIDO EDITABLE — lógica pura (sin React, sin base de datos)
 
    Qué resuelve: el TÍTULO, la FOTO, la DESCRIPCIÓN, el PRECIO y los
-   PRECIOS POR CANTIDAD de un producto se pueden editar desde
+   PRECIOS POR TRAMOS DE CANTIDAD de un producto se pueden editar desde
    /admindistribucion sin tocar código ni hacer deploy (y se pueden AGREGAR
    valores de opción, nunca quitar). Los valores de `products.ts` siguen
    siendo la BASE; la base de datos guarda únicamente lo que se editó.
@@ -30,18 +31,23 @@ import type { Product } from "./products";
    Topes de cordura para lo que llega por la API. No son reglas de negocio:
    están para que un payload absurdo no entre a la base. */
 
-/** Largo máximo de un título. El más largo del catálogo tiene 46
- *  ("AirPods Pro 2 con cancelación de ruido + funda"), y arriba de ~80 la
- *  card lo corta feo. */
+/** Largo máximo de un título. El más largo del catálogo tiene 49
+ *  ("Auriculares inalámbricos con cancelación de ruido"), y arriba de ~80
+ *  la card lo corta feo. */
 export const LARGO_MAX_NOMBRE = 80;
 
 /** Largo máximo de una descripción. Las del catálogo rondan los 200. */
 export const LARGO_MAX_DESCRIPCION = 600;
 
-/** Máximo de escalones de un pack. */
-export const MAX_ESCALONES = 24;
+/** Máximo de tramos de descuento por producto (sin contar el de 1 unidad,
+ *  que es el precio). El que más tiene hoy lleva 5. */
+export const MAX_TRAMOS = 10;
 
-/** Techo de cualquier precio en pesos: el simple y el de cada escalón.
+/** Desde cuántas unidades puede arrancar, como mucho, un tramo. El más
+ *  alto hoy es 50; arriba de esto ya es una venta mayorista por chat. */
+export const DESDE_MAX = 999;
+
+/** Techo de cualquier precio en pesos: el simple y el de cada tramo.
  *  No es una regla de negocio, es un tope de cordura para que un cero de
  *  más no entre a la base. Entra holgado en un `integer` de Postgres. */
 export const PRECIO_MAX = 100_000_000;
@@ -52,9 +58,9 @@ export const PRECIO_MAX = 100_000_000;
  * Cada campo es independiente y tiene TRES estados:
  *   - ausente / null  → no hay override: manda el valor de products.ts
  *   - valor válido    → manda el override
- *   - `packPrecios: []` → override explícito "este producto NO tiene promo
- *     por cantidad", aunque el código sí se la defina. Es lo que permite
- *     apagar una promo sin hacer deploy.
+ *   - `tramos: []`    → override explícito "este producto NO tiene precios
+ *     por cantidad", aunque el código sí se los defina. Es lo que permite
+ *     apagarlos sin hacer deploy.
  */
 export interface OverrideContenido {
   /** Título del producto. ⚠️ NO pisa `cartName`: los productos que lo
@@ -66,15 +72,12 @@ export interface OverrideContenido {
    *  siguen siendo las del código. Sólo reemplaza la de la grilla. */
   imagen?: string | null;
   descripcion?: string | null;
-  /** Precio SIMPLE, en pesos enteros.
-   *
-   *  ⚠️ Convive con `packPrecios`, no lo reemplaza. En un producto con
-   *  promo por cantidad los dos están vivos y mandan en lugares distintos:
-   *  el precio simple gobierna la pill de la card, el filtro de precio y
-   *  el orden por precio; la escalera gobierna el modal y lo que entra al
-   *  carrito. Ver la nota de `aplicarOverride`. */
+  /** Precio de 1 unidad, en pesos enteros. Es también el primer tramo:
+   *  los tramos sólo guardan los descuentos de 2 unidades para arriba. */
   precio?: number | null;
-  packPrecios?: number[] | null;
+  /** Precios POR UNIDAD por tramos de cantidad (ver tramos.ts). Sólo los
+   *  descuentos: el tramo de 1 es siempre el precio. `[]` = apagados. */
+  tramos?: Tramo[] | null;
   /** Valores de opción AGREGADOS desde el panel, por label de grupo:
    *  `{ "Color": ["Dorado"] }`.
    *
@@ -123,7 +126,8 @@ export function validarNombre(entrada: unknown): Resultado<string> {
  *  ("Rojo desgastado"); arriba de 40 no entra en el botón del modal. */
 export const LARGO_MAX_VALOR = 40;
 
-/** Tope de valores por grupo. Las fundas tienen 14. */
+/** Tope de valores por grupo. El grupo más largo que tuvo el catálogo
+ *  (los colores de una funda) llegó a 14. */
 export const MAX_VALORES_POR_GRUPO = 40;
 
 /**
@@ -221,9 +225,9 @@ export function validarDescripcion(entrada: unknown): Resultado<string> {
  * muestra sin decimales, así que aceptar 4500.5 sólo lograría que se
  * viera "$4.500,5" en la pill.
  *
- * ⚠️ NO valida nada contra `packPrecios`, a propósito. Ver la nota sobre
- * la Silicone Case en `aplicarOverride`: los dos campos se guardan por
- * separado, así que una regla cruzada acá haría imposible cambiarlos.
+ * ⚠️ NO valida nada contra los tramos, a propósito: los dos campos se
+ * guardan por separado, así que una regla cruzada haría imposible
+ * cambiarlos (ver `validarTramos`).
  */
 export function validarPrecio(entrada: unknown): Resultado<number> {
   if (entrada === null || entrada === undefined || entrada === "") {
@@ -253,83 +257,104 @@ export function validarPrecio(entrada: unknown): Resultado<number> {
   return { ok: true, valor: entrada };
 }
 
+const esEntero = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n);
+
 /**
- * Valida una lista de precios por cantidad.
+ * Valida los tramos de precio por cantidad (ver tramos.ts).
  *
- * La POSICIÓN define la cantidad: `precios[0]` es el precio de 1 unidad,
- * `precios[1]` el de 2, y así. Por eso los escalones son necesariamente
- * consecutivos desde 1, y un hueco (un `null` o un salteado) es un error
- * de carga, no un escalón "sin precio".
+ * Cada tramo es `{ desde, precio }`: desde cuántas unidades rige y el
+ * precio POR UNIDAD. Sólo los descuentos — el tramo de 1 unidad es el
+ * precio del producto y no va acá, por eso `desde` arranca en 2.
  *
- * Una lista vacía es válida y significa "sin promo por cantidad".
+ * Se aceptan en cualquier orden y se devuelven ORDENADOS por `desde`: así
+ * en el panel se puede agregar un tramo al final aunque vaya en el medio.
+ * Ya ordenados, cada uno tiene que ser MÁS BARATO que el anterior: si no,
+ * llevar más unidades saldría igual o más caro, y es un error de carga.
+ *
+ * ⚠️ NO se compara contra el precio de 1 unidad, a propósito: el precio y
+ * los tramos se guardan con acciones separadas, y una regla cruzada
+ * trabaría el cambio en los dos sentidos (bajar el precio fallaría por
+ * los tramos, y bajar los tramos por el precio). El panel AVISA si algún
+ * tramo no es más barato que el precio, y la resolución lo ignora
+ * (`normalizarEscala`): nunca se cobra más por llevar más.
+ *
+ * Una lista vacía es válida y significa "sin precios por cantidad".
  */
-export function validarPackPrecios(entrada: unknown): Resultado<number[]> {
+export function validarTramos(entrada: unknown): Resultado<Tramo[]> {
   if (!Array.isArray(entrada)) {
     return { ok: false, error: "Los precios por cantidad tienen que venir como una lista." };
   }
   if (entrada.length === 0) return { ok: true, valor: [] };
 
-  if (entrada.length > MAX_ESCALONES) {
+  if (entrada.length > MAX_TRAMOS) {
     return {
       ok: false,
-      error: `Son demasiados escalones: ${entrada.length}. El máximo es ${MAX_ESCALONES}.`,
+      error: `Son demasiados tramos: ${entrada.length}. El máximo es ${MAX_TRAMOS}.`,
     };
   }
 
-  const precios: number[] = [];
-  for (let i = 0; i < entrada.length; i++) {
-    const n = entrada[i];
-    const unidades = i + 1;
+  const tramos: Tramo[] = [];
+  for (const t of entrada) {
+    const { desde, precio } = (t ?? {}) as Record<string, unknown>;
 
-    /* Hueco: null, undefined, "" o cualquier cosa que no sea número.
-       Cubre el "sin escalones vacíos": como la posición ES la cantidad,
-       dejar uno vacío correría todos los de abajo. */
-    if (n === null || n === undefined || n === "" || typeof n !== "number" || !Number.isFinite(n)) {
+    if (desde === null || desde === undefined || desde === "") {
+      return { ok: false, error: "Hay un tramo sin cantidad: completá desde cuántas unidades rige." };
+    }
+    if (!esEntero(desde)) {
+      return { ok: false, error: "La cantidad de cada tramo tiene que ser un número entero de unidades." };
+    }
+    if (desde < 2) {
       return {
         ok: false,
-        error: `Falta el precio de ${unidades} ${unidades === 1 ? "unidad" : "unidades"}. Todos los escalones tienen que tener precio.`,
+        error: "Los tramos arrancan desde 2 unidades: el precio de 1 unidad es el precio del producto, más arriba.",
       };
     }
-    if (!Number.isInteger(n)) {
+    if (desde > DESDE_MAX) {
+      return { ok: false, error: `Un tramo no puede arrancar en más de ${DESDE_MAX} unidades.` };
+    }
+
+    const cuantas = `${desde} unidades`;
+    if (precio === null || precio === undefined || precio === "") {
+      return { ok: false, error: `Falta el precio del tramo de ${cuantas}.` };
+    }
+    if (typeof precio !== "number" || !Number.isFinite(precio)) {
+      return { ok: false, error: `El precio del tramo de ${cuantas} tiene que ser un número.` };
+    }
+    if (!Number.isInteger(precio)) {
       return {
         ok: false,
-        error: `El precio de ${unidades} ${unidades === 1 ? "unidad" : "unidades"} tiene que ser un número entero, sin centavos (llegó ${n}).`,
+        error: `El precio del tramo de ${cuantas} tiene que ser un número entero, sin centavos (llegó ${precio}).`,
       };
     }
-    if (n <= 0) {
-      return {
-        ok: false,
-        error: `El precio de ${unidades} ${unidades === 1 ? "unidad" : "unidades"} tiene que ser mayor que 0.`,
-      };
+    if (precio <= 0) {
+      return { ok: false, error: `El precio del tramo de ${cuantas} tiene que ser mayor que 0.` };
     }
-    if (n > PRECIO_MAX) {
-      return {
-        ok: false,
-        error: `El precio de ${unidades} ${unidades === 1 ? "unidad" : "unidades"} es demasiado grande.`,
-      };
+    if (precio > PRECIO_MAX) {
+      return { ok: false, error: `El precio del tramo de ${cuantas} es demasiado grande.` };
     }
-    precios.push(n);
+    tramos.push({ desde, precio });
   }
 
-  /* Techo por escalón: un pack de N nunca puede salir más que N veces el
-     precio de 1. Si eso pasa, el pack es más caro que comprar suelto y es
-     un error de carga (un cero de más, o los precios corridos). */
-  const unitario = precios[0];
-  for (let i = 1; i < precios.length; i++) {
-    const unidades = i + 1;
-    const techo = unitario * unidades;
-    if (precios[i] > techo) {
+  tramos.sort((a, b) => a.desde - b.desde);
+
+  for (let i = 1; i < tramos.length; i++) {
+    const anterior = tramos[i - 1];
+    const actual = tramos[i];
+    if (actual.desde === anterior.desde) {
+      return { ok: false, error: `Hay dos tramos que arrancan en ${actual.desde} unidades.` };
+    }
+    if (actual.precio >= anterior.precio) {
       return {
         ok: false,
         error:
-          `El pack de ${unidades} unidades sale $${precios[i].toLocaleString("es-AR")}, ` +
-          `más que ${unidades} veces el precio de 1 ($${techo.toLocaleString("es-AR")}). ` +
-          `Así conviene comprarlas sueltas: revisá la carga.`,
+          `El tramo de ${actual.desde} unidades ($${actual.precio.toLocaleString("es-AR")} c/u) tiene que ser ` +
+          `más barato que el de ${anterior.desde} ($${anterior.precio.toLocaleString("es-AR")} c/u): ` +
+          `si no, llevar más sale igual o más caro.`,
       };
     }
   }
 
-  return { ok: true, valor: precios };
+  return { ok: true, valor: tramos };
 }
 
 /* ─── Resolución ─── */
@@ -351,7 +376,7 @@ export function aplicarOverride(product: Product, override?: OverrideContenido |
 
   /* ⚠️ Se pisa `name` y NO `cartName`, a propósito. `cartName` es el nombre
      corto con el que el ítem entra al carrito y al mensaje de WhatsApp
-     (hoy sólo lo usa la Silicone Case), y existe justamente para que esa
+     (hoy no lo usa ningún producto), y existe justamente para que esa
      línea del pedido no se vaya de largo. Editar el título cambia lo que
      se ve en la web; el pedido sigue diciendo el nombre corto. El panel lo
      avisa en los productos que tienen `cartName`. */
@@ -361,8 +386,8 @@ export function aplicarOverride(product: Product, override?: OverrideContenido |
   }
 
   /* ⚠️ Pisa `image` (la principal, la que ve la grilla) y NO
-     `imagenesPorOpcion`. En las fundas, las fotos por color siguen siendo
-     las del código: subir una foto cambia sólo la de la grilla, y al
+     `imagenesPorOpcion`. En un producto con foto por color, esas fotos siguen
+     siendo las del código: subir una foto cambia sólo la de la grilla, y al
      elegir un color el modal sigue mostrando la de ese color.
      `imagenDeOpciones` cae en `image` sólo cuando no hay foto propia. */
   if (override.imagen !== undefined && override.imagen !== null) {
@@ -375,31 +400,26 @@ export function aplicarOverride(product: Product, override?: OverrideContenido |
     if (v.ok && v.valor !== product.description) parches.description = v.valor;
   }
 
-  /* ⚠️ El precio simple y `packPrecios` CONVIVEN: editar uno no toca al
-     otro, y en la Silicone Case (el único producto con promo por cantidad)
-     los dos están vivos al mismo tiempo, cada uno mandando en un lado:
-
-       precio simple  →  la pill de la card, el filtro de precio, el orden
-       packPrecios    →  la tabla del modal y lo que entra al carrito
-
-     Por eso NO se valida que el precio coincida con el escalón de 1, aunque
-     hoy coincidan ($5.000). Cada campo se guarda con su propia acción, así
-     que una regla cruzada trabaría el cambio en los dos sentidos: al subir
-     el precio fallaría por no coincidir con la escalera, y al subir la
-     escalera fallaría por no coincidir con el precio. El panel avisa de la
-     diferencia en vez de bloquearla. */
+  /* El precio es el de 1 unidad y, a la vez, el primer tramo de la escala:
+     no hay dos fuentes de verdad que puedan quedar desfasadas. Editarlo no
+     toca los tramos, ni al revés. Si un tramo queda igual o más caro que el
+     precio, la resolución (tramos.ts) lo ignora y el panel lo avisa. */
   if (override.precio !== undefined && override.precio !== null) {
     const v = validarPrecio(override.precio);
     if (v.ok && v.valor !== product.price) parches.price = v.valor;
   }
 
-  if (override.packPrecios !== undefined && override.packPrecios !== null) {
-    const v = validarPackPrecios(override.packPrecios);
+  /* Tramos. ⚠️ La regla de los vapers NO va acá: vive en `escalaDe`
+     (tramos.ts), que es la que consultan la card, el modal y el carrito, y
+     además el servidor rechaza guardarlos. Así no depende de que esta
+     función se acuerde. */
+  if (override.tramos !== undefined && override.tramos !== null) {
+    const v = validarTramos(override.tramos);
     if (v.ok) {
-      /* Lista vacía = "sin promo por cantidad". Se representa quitando el
-         campo, que es lo que el resto del código entiende como sin promo. */
+      /* Lista vacía = "sin precios por cantidad". Se representa quitando el
+         campo, que es lo que el resto del código entiende como sin tramos. */
       const nuevo = v.valor.length > 0 ? v.valor : undefined;
-      if (!mismosPrecios(nuevo, product.packPrecios)) parches.packPrecios = nuevo;
+      if (!mismosTramos(nuevo, product.tramos)) parches.tramos = nuevo;
     }
   }
 
@@ -467,8 +487,12 @@ export function aplicarOverrides(productos: Product[], mapa: MapaContenido | nul
   return hubocambio ? salida : productos;
 }
 
-function mismosPrecios(a: number[] | undefined, b: number[] | undefined): boolean {
-  if (a === undefined && b === undefined) return true;
-  if (a === undefined || b === undefined) return false;
-  return a.length === b.length && a.every((n, i) => n === b[i]);
+function mismosTramos(a: Tramo[] | undefined, b: Tramo[] | undefined): boolean {
+  const vacioA = !a || a.length === 0;
+  const vacioB = !b || b.length === 0;
+  if (vacioA || vacioB) return vacioA && vacioB;
+  return (
+    a!.length === b!.length &&
+    a!.every((t, i) => t.desde === b![i].desde && t.precio === b![i].precio)
+  );
 }

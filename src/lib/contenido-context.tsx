@@ -40,7 +40,7 @@ export type EstadoContenido = "cargando" | "listo" | "error";
 
 interface ContenidoContextType {
   estado: EstadoContenido;
-  /** El catálogo con descripciones y packPrecios ya resueltos. */
+  /** El catálogo con títulos, descripciones, precios y tramos ya resueltos. */
   productos: Product[];
   /** Un producto por id, ya resuelto. null si no existe. */
   productoPorId: (id: string) => Product | null;

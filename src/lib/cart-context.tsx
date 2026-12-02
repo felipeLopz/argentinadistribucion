@@ -8,17 +8,30 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { conPrecioDeEscala, type EscalaPrecios } from "./tramos";
 
 export interface CartItem {
   productId: string;
   name: string;
   image: string;
+  /* Precio POR UNIDAD. Sin `escala` queda fijo desde que se agregó. Con
+     `escala`, se recalcula cada vez que cambia la cantidad. */
   price: number;
   /* Variante elegida ya formateada y auto-descriptiva
      (ej. "Talle L", "Negro Mate - iPhone 13", o "" si no tiene opciones).
      Junto con productId forma la identidad del ítem en el carrito. */
   variante: string;
   cantidad: number;
+  /* ─── Precios por tramos de cantidad (opcional) ───
+     La tabla completa de precios por unidad, con el tramo de 1 incluido,
+     CONGELADA al agregar el producto (igual que el precio: un cambio en el
+     catálogo no toca los carritos ya abiertos). La arma `escalaDe()` de
+     tramos.ts, que ya excluye a los vapers.
+
+     ⚠️ Es ADITIVO: un ítem sin `escala` se comporta exactamente como antes
+     de que existiera este campo, y los carritos ya guardados no lo tienen.
+     Lo único que hace el carrito con esto es `conPrecioDeEscala()`. */
+  escala?: EscalaPrecios;
 }
 
 interface CartContextType {
@@ -103,10 +116,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
         );
         if (idx >= 0) {
           const copy = [...prev];
-          copy[idx] = { ...copy[idx], cantidad: copy[idx].cantidad + qty };
+          const actual = copy[idx];
+          const sumado = { ...actual, cantidad: actual.cantidad + qty };
+          /* Con tramos, sumar unidades puede cambiar de tramo: 2 + 1 = 3
+             tiene que pasar a costar lo del tramo de 3. Manda la escala que
+             el ítem ya tenía (congelada al agregarlo por primera vez); si
+             no tenía, se adopta la que trae el agregado nuevo. */
+          const escala = actual.escala ?? newItem.escala;
+          copy[idx] = conPrecioDeEscala(escala ? { ...sumado, escala } : sumado);
           return copy;
         }
-        return [...prev, { ...newItem, cantidad: qty }];
+        return [...prev, conPrecioDeEscala({ ...newItem, cantidad: qty })];
       });
       setJustAdded(newItem.name);
     },
@@ -128,7 +148,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setItems((prev) =>
         prev.map((i) =>
           i.productId === productId && i.variante === variante
-            ? { ...i, cantidad }
+            ? conPrecioDeEscala({ ...i, cantidad })
             : i
         )
       );
