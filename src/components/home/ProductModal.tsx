@@ -8,7 +8,7 @@ import { imagenDeOpciones, type Product } from "@/lib/products";
 import ElegirWhatsApp from "./ElegirWhatsApp";
 import { useCart } from "@/lib/cart-context";
 import { useStock } from "@/lib/stock-context";
-import { esGrupoDeStock, gruposDeStock, llevaStock } from "@/lib/stock-config";
+import { controlaStock, esGrupoDeStock, gruposDeStock } from "@/lib/stock-config";
 import { useDialogoAccesible } from "@/hooks/use-dialogo-accesible";
 import { categoryTitles } from "./categories";
 import SinFoto from "./SinFoto";
@@ -67,8 +67,9 @@ export default function ProductModal({
      ofrezca Color y Modelo), lo resuelve stock-config. */
   const seleccionCompleta = tieneOpciones ? opcionesCompletas : true;
 
-  /* Productos siempre disponibles: no se consulta la base (no tienen fila) */
-  const conStock = product ? llevaStock(product) : true;
+  /* Productos siempre disponibles: no se consulta la base. Son los
+     `sinStock` y, con el interruptor STOCK_ACTIVO apagado, TODOS. */
+  const conStock = product ? controlaStock(product) : true;
   const stockActual: number | null = !product || !conStock
     ? null
     : tieneOpciones
@@ -89,7 +90,12 @@ export default function ProductModal({
 
   /* El renglón que invita a llevar más: sólo si hay un tramo siguiente y
      el stock alcanza para llegar. Agotado apaga la promoción (como el
-     badge y la oferta), y sin dato de stock no se promete nada. */
+     badge y la oferta), y sin dato de stock no se promete nada.
+
+     Con el stock APAGADO (o en un `sinStock`) se muestra siempre que haya
+     un tramo siguiente: la web ya deja agregar cualquier cantidad, así que
+     no tendría sentido esconder la tabla de precios que se cobra. Lo que
+     no haya se resuelve por WhatsApp al cerrar la venta, como el resto. */
   const siguiente = escala && product ? proximoTramo(product, cantidad) : null;
   const mostrarSiguiente =
     !!siguiente && !agotado && (!conStock || (stockActual !== null && siguiente.desde <= stockActual));
@@ -337,7 +343,12 @@ export default function ProductModal({
                     si un producto llevara stock sólo por Modelo, sería ese
                     grupo y no Color. */}
                 {tieneOpciones && grupos.map((grupo) => {
-                  const esStock = esGrupoDeStock(product!, grupo.label);
+                  /* ⚠️ `conStock` va primero: con el stock apagado (o en un
+                     `sinStock`) ningún grupo muestra "Stock: N" ni tacha ni
+                     deshabilita valores. Sin esto, cada chip quedaría con
+                     "…" para siempre, y si la base respondiera, con números
+                     y agotados que la web ya no controla. */
+                  const esStock = conStock && esGrupoDeStock(product!, grupo.label);
                   /* Para saber el stock de un valor candidato, los demás grupos
                      que definen stock ya tienen que estar elegidos. */
                   const otrosListos = gruposDeStock(product!).every(

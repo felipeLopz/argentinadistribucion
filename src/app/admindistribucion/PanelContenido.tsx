@@ -28,6 +28,7 @@ import {
   LARGO_MAX_DESCRIPCION,
 } from "@/lib/contenido";
 import { porcentajeDescuento, type Tramo } from "@/lib/tramos";
+import { STOCK_ACTIVO } from "@/lib/stock-config";
 
 /* ═══════════════════════════════════════════════
    PANEL DE CONTENIDO — foto, título, descripción, precio, precios por
@@ -280,9 +281,12 @@ export default function PanelContenido() {
     );
     setNuevaOpcion((prev) => ({ ...prev, [clave]: "" }));
     const filas = r.filasCreadas as number;
+    /* La fila de stock en 0 se crea igual con el stock apagado (deja los
+       datos coherentes para cuando se prenda), pero sólo se menciona si el
+       stock está prendido: si no, habla de algo que no se ve. */
     okPasajero(
       clave,
-      filas > 0
+      STOCK_ACTIVO && filas > 0
         ? `Agregado · ${filas} ${filas === 1 ? "casillero" : "casilleros"} de stock en 0`
         : "Agregado"
     );
@@ -1080,13 +1084,20 @@ export default function PanelContenido() {
                     );
                   })}
 
-                  <p className="rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
-                    Las opciones <span className="font-semibold text-[var(--ink)]">no se pueden
-                    borrar</span>, para no perder el stock que ya cargaste ni romper pedidos en
-                    curso. Cada opción nueva arranca <span className="font-semibold text-[var(--ink)]">
-                    en 0</span>: cargale la cantidad en <span className="font-semibold text-[var(--gold)]">
-                    Stock</span>, más arriba.
-                  </p>
+                  {STOCK_ACTIVO ? (
+                    <p className="rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                      Las opciones <span className="font-semibold text-[var(--ink)]">no se pueden
+                      borrar</span>, para no perder el stock que ya cargaste ni romper pedidos en
+                      curso. Cada opción nueva arranca <span className="font-semibold text-[var(--ink)]">
+                      en 0</span>: cargale la cantidad en <span className="font-semibold text-[var(--gold)]">
+                      Stock</span>, más arriba.
+                    </p>
+                  ) : (
+                    <p className="rounded-lg border border-[var(--line)] bg-white/[0.04] px-3 py-2 text-[11px] leading-relaxed text-[var(--mut)]">
+                      Las opciones <span className="font-semibold text-[var(--ink)]">no se pueden
+                      borrar</span>, para no romper pedidos en curso.
+                    </p>
+                  )}
                 </section>
               )}
 

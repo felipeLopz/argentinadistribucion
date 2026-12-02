@@ -27,6 +27,30 @@ import { products, type Product } from "./products";
  *  valor, que ya es el default. */
 export const STOCK_GROUPS: Record<string, string[]> = {};
 
+/* ══════════════════════════════════════════════════════════════
+   ⚠️⚠️  INTERRUPTOR DEL STOCK EN LA WEB Y EN EL PANEL  ⚠️⚠️
+
+   false = el stock está APAGADO:
+     · la web no consulta /api/stock;
+     · no se muestra "Quedan N", "Agotado", "Verificando stock…" ni
+       "¡Últimas N unidades!";
+     · se puede agregar cualquier producto al carrito, en cualquier
+       cantidad (no hay tope);
+     · las opciones del modal quedan habilitadas y sin "Stock: N";
+     · la sección de stock desaparece del panel.
+
+   true = vuelve TODO como antes, sin tocar nada más.
+
+   Lo que NO se apaga: la base de datos (vive ahí `contenido_overrides`),
+   las rutas de la API, el seed, `PanelStock` (sigue importado, sólo no se
+   renderiza) y `llevaStock`, que sigue diciendo qué productos participan
+   del stock cuando está prendido.
+
+   ⚠️ ANTES DE PRENDERLO: recontar todo. Mientras estuvo apagado nadie
+   descontó unidades, así que los números de la base quedaron viejos.
+   ══════════════════════════════════════════════════════════════ */
+export const STOCK_ACTIVO = false;
+
 /** Stock indexado: { productId: { stockKey: cantidad } } */
 export type MapaDeStock = Record<string, Record<string, number>>;
 
@@ -40,6 +64,18 @@ export type MapaDeStock = Record<string, Record<string, number>>;
  */
 export function llevaStock(product: Product): boolean {
   return product.sinStock !== true;
+}
+
+/**
+ * ¿La web controla HOY el stock de este producto? Es lo que preguntan los
+ * componentes públicos (card, modal, carrito).
+ *
+ * Separada de `llevaStock` a propósito: el servidor (seed, casilleros del
+ * panel, filas de las opciones nuevas) sigue usando `llevaStock`, así que
+ * apagar el interruptor no cambia lo que hace la base.
+ */
+export function controlaStock(product: Product): boolean {
+  return STOCK_ACTIVO && llevaStock(product);
 }
 
 /** Grupos de opciones que definen el stock de un producto. */

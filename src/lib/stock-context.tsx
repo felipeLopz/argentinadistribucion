@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Product } from "./products";
-import { stockKeyDesdeOpciones, type MapaDeStock } from "./stock-config";
+import { STOCK_ACTIVO, stockKeyDesdeOpciones, type MapaDeStock } from "./stock-config";
 
 /* ══════════════════════════════════════════════════════════════
    STOCK CONTEXT — stock compartido, leído desde /api/stock
@@ -26,9 +26,14 @@ import { stockKeyDesdeOpciones, type MapaDeStock } from "./stock-config";
                     de agotado durante el parpadeo inicial).
      - "listo"    → datos reales.
      - "error"    → devuelve 0 → agotado en toda la web.
+     - "apagado"  → el interruptor STOCK_ACTIVO está en false (stock-config):
+                    no se pide NADA a /api/stock y todo devuelve null. El
+                    provider sigue montado para que `useStock()` no tire
+                    error; los componentes ya no lo consultan (preguntan por
+                    `controlaStock`).
    ══════════════════════════════════════════════════════════════ */
 
-export type EstadoStock = "cargando" | "listo" | "error";
+export type EstadoStock = "cargando" | "listo" | "error" | "apagado";
 
 interface StockContextType {
   estado: EstadoStock;
@@ -45,7 +50,7 @@ const StockContext = createContext<StockContextType | null>(null);
 
 export function StockProvider({ children }: { children: ReactNode }) {
   const [mapa, setMapa] = useState<MapaDeStock>({});
-  const [estado, setEstado] = useState<EstadoStock>("cargando");
+  const [estado, setEstado] = useState<EstadoStock>(STOCK_ACTIVO ? "cargando" : "apagado");
 
   const cargar = useCallback(async () => {
     try {
@@ -65,12 +70,15 @@ export function StockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    /* Con el stock apagado no se pide nada: ni al cargar ni al volver. */
+    if (!STOCK_ACTIVO) return;
     cargar();
   }, [cargar]);
 
   /* El stock es compartido entre visitantes: al volver a la pestaña puede
      estar desactualizado, así que se relee. */
   useEffect(() => {
+    if (!STOCK_ACTIVO) return;
     const alVolver = () => {
       if (document.visibilityState === "visible") cargar();
     };
@@ -87,7 +95,7 @@ export function StockProvider({ children }: { children: ReactNode }) {
      cargarla en el panel antes de venderla). */
   const stockDeClave = useCallback(
     (productId: string, key: string): number | null => {
-      if (estado === "cargando") return null;
+      if (estado === "cargando" || estado === "apagado") return null;
       if (estado === "error") return 0;
       return mapa[productId]?.[key] ?? 0;
     },
@@ -102,7 +110,7 @@ export function StockProvider({ children }: { children: ReactNode }) {
 
   const stockTotal = useCallback(
     (productId: string): number | null => {
-      if (estado === "cargando") return null;
+      if (estado === "cargando" || estado === "apagado") return null;
       if (estado === "error") return 0;
       const porClave = mapa[productId];
       if (!porClave) return 0;

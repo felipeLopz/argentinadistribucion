@@ -78,7 +78,7 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `src/hooks/use-toast.ts` | Hook del toast. |
 | `src/hooks/use-dialogo-accesible.ts` | Foco, Escape y focus trap de los diálogos. Lo comparten `ProductModal` y `CartPanel`. |
 | `public/images/` | Imágenes de productos referenciadas por `products.ts`. |
-| `src/lib/stock-config.ts` | **Granularidad del stock** (`STOCK_GROUPS`), derivación de claves y `llevaStock` (qué productos NO llevan stock). Puro: lo usan el navegador, la web pública y el panel. |
+| `src/lib/stock-config.ts` | **El interruptor `STOCK_ACTIVO`** (hoy `false`: stock APAGADO, ver sección 7) y **`controlaStock()`**, que es lo que preguntan los componentes públicos. Además, la granularidad del stock (`STOCK_GROUPS`), derivación de claves y `llevaStock` (qué productos NO llevan stock; lo sigue usando el servidor). Puro: lo usan el navegador, la web pública y el panel. |
 | `src/lib/db.ts` | Cliente de Neon. **Solo servidor**, conexión perezosa. |
 | `src/lib/stock.ts` | Lectura/escritura del stock en la base. **Solo servidor**. |
 | `src/lib/stock-context.tsx` | `StockProvider`: la web pública lee `/api/stock` desde el navegador. |
@@ -644,6 +644,12 @@ panel.
 - **El renglón que invita a llevar más sólo sale si el stock alcanza** para llegar
   al tramo siguiente. Sin dato de stock no se promete nada; agotado apaga todo,
   igual que apaga la oferta.
+  ⚠️ **Con el stock APAGADO (hoy) el renglón sale SIEMPRE que haya un tramo
+  siguiente**, en el modal y en `/carrito`: la web ya deja agregar cualquier
+  cantidad, así que no hay tope contra el cual medir, y esconderlo sería esconder
+  un precio que el sitio sí cobra. La tabla del modal no dependía del stock y
+  sigue igual. La condición está en `mostrarSiguiente` (`ProductModal`) y en
+  `alcanza` (`/carrito`): con el stock prendido vuelven a exigir que alcance.
 - El precio de la card y el **filtro/orden por precio** siguen usando `price` (el de
   1 unidad).
 
@@ -910,6 +916,40 @@ Las descripciones de los vapers son **deliberadamente técnicas** (formato, bate
 capacidad), sin adjetivos promocionales ni nada que invite al consumo. Es un producto
 regulado: si se amplía, mantener ese tono.
 
+### ⚠️ El stock está APAGADO (interruptor `STOCK_ACTIVO`)
+
+Desde diciembre 2026 el control de stock está **apagado** en la web y en el panel,
+con **una sola constante** en `stock-config.ts`:
+
+```ts
+export const STOCK_ACTIVO = false;
+```
+
+| Con `false` (hoy) | |
+|---|---|
+| `/api/stock` | **no se pide**, ni al cargar ni al volver a la pestaña (`StockProvider` arranca en el estado `"apagado"`) |
+| Cards y modal | sin "Quedan N", "Agotado", "Verificando stock…" ni "¡Últimas N unidades!" |
+| Agregar al carrito | **siempre habilitado y sin tope** de cantidad |
+| Opciones del modal | **habilitadas y sin "Stock: N"** (si no, cada chip quedaba en "…" para siempre) |
+| Renglón de tramos | sale siempre que haya tramo siguiente (ver sección 6) |
+| Panel | **la sección Stock no se renderiza**; los textos de opciones nuevas no hablan de casilleros |
+
+**Qué NO se apagó, a propósito**: la base (vive ahí `contenido_overrides`), las
+rutas de la API (`/api/stock` sigue respondiendo de sólo lectura), el seed,
+`PanelStock.tsx` (sigue importado, sólo no se muestra), `sinStock` y `llevaStock`.
+
+⚠️ **`llevaStock` NO cambió de significado.** Los componentes públicos preguntan
+`controlaStock(p)` (= `STOCK_ACTIVO && llevaStock(p)`); el servidor sigue con
+`llevaStock`, así que crear una opción nueva **sigue creando su fila en 0** aunque
+el stock esté apagado. Así, al prenderlo, no falta ninguna fila.
+
+**Para volver a prenderlo: poner `true`. Nada más.** Se probó en local: vuelve a
+pedirse `/api/stock`, vuelven "Agotado" y el bloqueo del botón (en local todo
+agotado, porque no hay base: falla cerrado).
+⚠️ **Antes de prenderlo, recontar todo**: mientras estuvo apagado nadie descontó
+unidades, así que los números de la base quedaron viejos. Y los productos que no
+tengan fila van a salir "Agotado" (ver Pendientes).
+
 **Terminado** ✅
 
 - **Sistema de stock real** (Neon Postgres). Hoy son **7 pares `(product_id,
@@ -989,15 +1029,25 @@ regulado: si se amplía, mantener ese tono.
   ⚠️ **Falta probar la escritura real de tramos contra la base** (guardar, apagar con
   `[]`, «Volver al código» y el rechazo del vaper). Lo natural es un deploy de
   **Preview**, que tiene su propia copia de la base.
+- **Stock apagado con un interruptor** (`STOCK_ACTIVO`, ver arriba). Se tocaron
+  `stock-config.ts`, `stock-context.tsx`, `ProductCard`, `ProductModal`,
+  `/carrito` (sólo el renglón de tramos; `confirmar()` idéntica) y el panel
+  (`page.tsx` y dos textos de `PanelContenido`). `cart-context.tsx`, la
+  autenticación y el middleware sin cambios. Verificado en el navegador: sin pedido
+  a `/api/stock`, sin textos de stock, 59 parlantes agregados al precio del tramo de
+  5, opciones habilitadas (con un producto falso de dos grupos en una página
+  temporal, ya borrada), "Sumando 2 más pagás $29.500 c/u" en `/carrito`; y la
+  prueba de prenderlo en `true` (vuelve todo) y dejarlo en `false`.
 
 **Pendiente** ⏳
 
-- [ ] **Cargar el stock de los productos nuevos desde el panel.** ⚠️ **URGENTE**: el
-  reemplazo de catálogo ya está deployado (commit `07d64f1`) y, sin fila de stock,
-  la web los muestra **"Agotado"** (falla cerrado), o sea **toda la categoría
-  Tecnología agotada**. Aparecen con el badge **"SIN CARGAR"**; se cargan
-  escribiendo el número y dando Guardar. ⚠️ **No correr el seed**: les pondría 10
-  de relleno (ver sección 8).
+- [ ] **Cargar el stock de los productos nuevos desde el panel.** ⏸️ **CONGELADO
+  mientras el stock esté apagado** (ver "El stock está APAGADO" arriba): hoy la web
+  no lo lee, así que no urge. **Hacerlo ANTES de poner `STOCK_ACTIVO = true`**: sin
+  fila de stock, la web los muestra **"Agotado"** (falla cerrado), o sea **toda la
+  categoría Tecnología agotada**. Con el stock prendido aparecen en el panel con el
+  badge **"SIN CARGAR"**; se cargan escribiendo el número y dando Guardar.
+  ⚠️ **No correr el seed**: les pondría 10 de relleno (ver sección 8).
 
   | Producto | Clave a cargar |
   |---|---|
@@ -1012,6 +1062,11 @@ regulado: si se amplía, mantener ese tono.
   Son **7 filas**: coinciden con los pares válidos que genera `clavesDeStock` y con
   la lista del SQL de limpieza.
 
+- [ ] **Título del panel con el stock apagado**: el login dice **"Gestión de stock"**
+  (`login/page.tsx`) y la pestaña también (`metadata.title` del `layout.tsx` del
+  panel). Con el stock apagado el panel ya no trata de stock. **Se dejaron igual**
+  porque el login está pegado a la autenticación y no era parte del pedido; es un
+  cambio de texto de una línea cada uno si se quiere.
 - [ ] **Completar el placeholder `tec-nuevo-1` desde el panel**: título,
   descripción, precio (hoy **$1**, visible en la web), foto y tramos si lleva. No
   hace falta tocar código. Ver "El placeholder `tec-nuevo-1`" arriba.
@@ -1103,6 +1158,9 @@ AS (VALUES ...)` con esos pares.
   `node scripts/hash-password.mjs` → pegar `email:hash` en `ADMIN_USERS` → redeploy.
   **No hace falta tocar código.** Si se sospecha una filtración: cambiar `AUTH_SECRET`
   invalida todas las sesiones.
+- ⚠️ **Hoy el stock está APAGADO** (`STOCK_ACTIVO = false`, sección 7): el panel no
+  muestra la sección Stock y la web no lo usa. Lo que sigue vale para cuando se
+  vuelva a prender.
 - **El stock se cambia SOLO desde el panel.** No baja solo cuando alguien consulta por
   WhatsApp: la venta se cierra por chat, así que al confirmarla hay que entrar al panel
   y usar **"−1"** (o "Agotar" / editar el número).
@@ -1219,7 +1277,8 @@ Si alguna vez molesta, es una decisión aparte y hay que resolver la hidratació
   Abrir **http://localhost:3000**. (Si `node` no está en el PATH del shell, abrir una
   terminal nueva; Node se instaló vía winget.)
   ⚠️ **Sin `.env.local` el stock no funciona en local**: `/api/stock` devuelve 503 y,
-  por el "fallar cerrado", **todo se ve agotado**. Para probar con stock hay que crear
+  por el "fallar cerrado", **todo se ve agotado** (con el stock **apagado**, como hoy,
+  no se nota: ni se pide). Para probar con stock hay que crear
   un `.env.local` (ya cubierto por `.gitignore`) con `DATABASE_URL`, y sumar
   `ADMIN_USERS` + `AUTH_SECRET` si además se quiere entrar al panel.
   ⚠️ Con el `.env.local` que trae `vercel env pull`, el **panel no abre en local**:

@@ -6,7 +6,7 @@ import { Clock, MessageCircle } from "lucide-react";
 import { type Product } from "@/lib/products";
 import ElegirWhatsApp from "./ElegirWhatsApp";
 import { useStock } from "@/lib/stock-context";
-import { llevaStock } from "@/lib/stock-config";
+import { controlaStock } from "@/lib/stock-config";
 import SinFoto from "./SinFoto";
 import CardPrecio from "./CardPrecio";
 import BadgeProducto from "./BadgeProducto";
@@ -61,9 +61,10 @@ export function ProductCard({
 
   /* Stock sumado de todas las variantes. null = todavía no se sabe.
      La card muestra el total; el detalle por variante va en el modal.
-     Los productos sin stock (promo siempre disponible) no lo consultan:
-     si lo hicieran, la respuesta sería 0 y saldrían como agotados. */
-  const conStock = llevaStock(product);
+     Los productos sin stock (`sinStock`) no lo consultan: si lo hicieran,
+     la respuesta sería 0 y saldrían como agotados. Con el interruptor
+     STOCK_ACTIVO apagado no lo consulta NINGUNO (ver stock-config). */
+  const conStock = controlaStock(product);
   const total = hasPrice && !isProximamente && conStock ? stockTotal(product.id) : null;
   const agotado = total === 0;
 

@@ -24,7 +24,8 @@ import {
 } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { useStock } from "@/lib/stock-context";
-import { contactConfig, storeName } from "@/lib/products";
+import { contactConfig, products, storeName } from "@/lib/products";
+import { controlaStock, STOCK_ACTIVO } from "@/lib/stock-config";
 import { ahorroPorUnidadDeEscala, proximoTramoDeEscala } from "@/lib/tramos";
 import SinFoto from "@/components/home/SinFoto";
 
@@ -304,9 +305,16 @@ export default function CarritoPage() {
                               const ahorro = ahorroPorUnidadDeEscala(item.escala, item.cantidad);
                               const siguiente = proximoTramoDeEscala(item.escala, item.cantidad);
                               /* El stock sólo se sabe sin variante (clave ""):
-                                 con variante no se sugiere nada, por las dudas. */
+                                 con variante no se sugiere nada, por las dudas.
+                                 Si la web NO controla el stock de este producto
+                                 (interruptor apagado o `sinStock`), se sugiere
+                                 igual: no hay tope que respetar. */
+                              const producto = products.find((p) => p.id === item.productId);
+                              const controla = producto ? controlaStock(producto) : STOCK_ACTIVO;
                               const stockItem = item.variante === "" ? stockDeClave(item.productId, "") : null;
-                              const alcanza = siguiente !== null && stockItem !== null && siguiente.desde <= stockItem;
+                              const alcanza =
+                                siguiente !== null &&
+                                (!controla || (stockItem !== null && siguiente.desde <= stockItem));
                               return (
                                 <>
                                   {ahorro > 0 && (
