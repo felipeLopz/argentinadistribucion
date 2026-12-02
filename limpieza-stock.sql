@@ -9,7 +9,7 @@
 --   · productos que CAMBIARON de clave al sumarles un selector
 --   · productos con sinStock, que no deberian tener fila
 --
--- Catalogo: 6 productos · 6 pares validos
+-- Catalogo: 7 productos · 7 pares validos
 -- Ninguno tiene selector ni sinStock: cada uno lleva UNA fila con clave ''.
 --
 -- ⚠️ REGENERAR esto cada vez que cambie el catalogo. Si se agrega un
@@ -27,6 +27,7 @@ WITH validos (product_id, stock_key) AS (
     ('tec-pistola-agua', ''),
     ('tec-cargador', ''),
     ('tec-intercomunicador', ''),
+    ('tec-nuevo-1', ''),
     ('vap-rec-2', '')
 )
 SELECT s.product_id, s.stock_key, s.cantidad, s.updated_at
@@ -45,6 +46,7 @@ WITH validos (product_id, stock_key) AS (
     ('tec-pistola-agua', ''),
     ('tec-cargador', ''),
     ('tec-intercomunicador', ''),
+    ('tec-nuevo-1', ''),
     ('vap-rec-2', '')
 )
 SELECT count(*)::int AS filas_a_borrar,
@@ -63,6 +65,7 @@ WITH validos (product_id, stock_key) AS (
     ('tec-pistola-agua', ''),
     ('tec-cargador', ''),
     ('tec-intercomunicador', ''),
+    ('tec-nuevo-1', ''),
     ('vap-rec-2', '')
 )
 DELETE FROM stock s
@@ -79,6 +82,7 @@ WITH validos (product_id, stock_key) AS (
     ('tec-pistola-agua', ''),
     ('tec-cargador', ''),
     ('tec-intercomunicador', ''),
+    ('tec-nuevo-1', ''),
     ('vap-rec-2', '')
 )
 SELECT count(*)::int AS deberia_ser_cero
@@ -104,7 +108,7 @@ SELECT product_id, nombre, precio, updated_at
   FROM contenido_overrides
  WHERE product_id NOT IN (
    'tec-parlante', 'tec-auriculares', 'tec-pistola-agua',
-   'tec-cargador', 'tec-intercomunicador', 'vap-rec-2'
+   'tec-cargador', 'tec-intercomunicador', 'tec-nuevo-1', 'vap-rec-2'
  )
  ORDER BY product_id;
 
@@ -112,5 +116,5 @@ SELECT product_id, nombre, precio, updated_at
 -- DELETE FROM contenido_overrides
 --  WHERE product_id NOT IN (
 --    'tec-parlante', 'tec-auriculares', 'tec-pistola-agua',
---    'tec-cargador', 'tec-intercomunicador', 'vap-rec-2'
+--    'tec-cargador', 'tec-intercomunicador', 'tec-nuevo-1', 'vap-rec-2'
 --  );

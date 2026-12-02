@@ -2,8 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SlidersHorizontal, RotateCcw, ChevronDown } from "lucide-react";
-import { CATEGORIAS } from "@/lib/products";
-import { esProximamente, ORDENES, type CategoriaFiltro, type OrdenId } from "@/lib/filtros";
+import {
+  CATEGORIAS_VISIBLES,
+  esProximamente,
+  ORDENES,
+  type CategoriaFiltro,
+  type OrdenId,
+} from "@/lib/filtros";
 import { useFiltros } from "@/lib/filtros-context";
 import { categoryIcons } from "./categories";
 
@@ -116,7 +121,8 @@ export default function BarraFiltros({ onAntesDeCambiar }: { onAntesDeCambiar?: 
             aria-label="Categorías"
             className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {CATEGORIAS.map((c) => {
+            {/* Sin las categorías ocultas (CATEGORIAS_PROXIMAMENTE). */}
+            {CATEGORIAS_VISIBLES.map((c) => {
               const activa = filtros.categoria === c.id;
               return (
                 <button

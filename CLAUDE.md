@@ -317,7 +317,8 @@ el panel al subir una foto (blur 26, calidad 82).
   - Se usó un tiempo para que las promos salieran también en otra categoría, y se
     revirtió: las dos categorías terminaban mostrando **casi lo mismo** (5 de 6
     productos repetidos). Hoy cada producto está en una sola categoría y **la suma de
-    los contadores de los chips coincide con "Ver todo"** (5 + 1 = 6).
+    los contadores de los chips coincide con "Ver todo"** (hoy 6 = 6, con Vapers
+    oculta; ver sección 5).
   - ⚠️ **NO borrar el campo ni `categoriasDe()`**: se va a volver a necesitar apenas
     un producto pertenezca de verdad a dos categorías.
   - Si se reactiva: `category` es la **principal** (la del badge del modal y la del
@@ -365,13 +366,15 @@ el panel al subir una foto (blur 26, calidad 82).
 
 **Cómo funciona**
 
-- **Chips de categoría**: `Ver todo | Tecnología | Vapers`, definidos en
-  `CATEGORIAS` (`products.ts`). `"todo"` no es una categoría de producto: es el estado
-  sin filtrar.
+- **Chips de categoría**: hoy `Ver todo | Tecnología` (Vapers está **oculta**, ver
+  el interruptor más abajo). Las categorías se definen en `CATEGORIAS`
+  (`products.ts`); los chips salen de **`CATEGORIAS_VISIBLES`** (`filtros.ts`), que
+  descuenta las ocultas. `"todo"` no es una categoría de producto: es el estado sin
+  filtrar.
 - **Buscador**: el del navbar. **No hay dos mecanismos**: escribe en el mismo estado
   que lee la grilla. Matchea por nombre **o** descripción, sin distinguir mayúsculas.
 - **Precio**: rango desde/hasta. ⚠️ Con un tope activo, los productos **sin precio**
-  quedan afuera (hoy no aplica: los 6 tienen precio).
+  quedan afuera (hoy no aplica: todos tienen precio).
 - **Orden**: por defecto (el de `products.ts`), precio asc, precio desc, alfabético.
   El default es el orden del archivo **a propósito**: se controla a mano qué va primero.
 - **Contador**: cuántos productos hay en la vista actual.
@@ -402,17 +405,17 @@ orden ni la búsqueda entran en la decisión.
   propósito**. Si aparece de nuevo esa condición en `correspondeAgrupar()`, es una
   regresión.
 
-### El interruptor de categorías en "Próximamente" (hoy VACÍO)
+### El interruptor de categorías ocultas (hoy: VAPERS)
 
-Una categoría sin stock se puede **ocultar a propósito**: mostrar todos sus
-productos en "Agotado" es peor que no mostrarlos. Se usó con Vapers y con Termos.
-**Hoy la lista está vacía**: Termos desapareció con el reemplazo del catálogo y
-Vapers está visible.
+Una categoría se puede **ocultar a propósito**: mostrar todos sus productos en
+"Agotado" es peor que no mostrarlos. Se usó con Vapers y con Termos, y **hoy está
+oculta Vapers** (diciembre 2026, a pedido): su único producto, `vap-rec-2`, sigue
+entero en `products.ts`.
 
 **El interruptor es una sola constante**, en `filtros.ts`:
 
 ```ts
-export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = [];
+export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = ["vapers"];
 ```
 
 **Para ocultar una categoría: agregarla a esa lista. Para reactivarla: sacarla.
@@ -423,12 +426,20 @@ Qué hace estar en la lista:
 
 | | |
 |---|---|
-| El chip en la barra de filtros | **sigue visible** |
-| Al tocar el chip | sale un cartel de **"Próximamente"** en vez de la grilla |
-| El contador | dice **"Próximamente"** en vez de "0 productos" |
+| El chip en la barra de filtros | **desaparece** (sale de `CATEGORIAS_VISIBLES`) |
+| El link del footer | **desaparece** también |
+| Un link viejo con `?cat=vapers` | muestra el cartel de **"Próximamente"** en vez de la grilla, sin ningún chip activo |
+| El contador, en ese caso | dice **"Próximamente"** en vez de "0 productos" |
 | Sus productos | **no aparecen en ninguna vista**: ni en su categoría, ni en "Ver todo", ni en el buscador, ni por rango de precio |
 | `products.ts` | **intacto**: los productos siguen con sus datos, fotos y stock |
 | El panel de admin | **los sigue listando**, para poder cargarles stock mientras están ocultos |
+
+⚠️ **Cambió con Vapers**: con Termos el chip **quedaba visible** y el cartel salía
+al tocarlo. Al ocultar Vapers se pidió que el chip directamente no aparezca, así que
+la barra de filtros y el footer pasaron a leer `CATEGORIAS_VISIBLES`. El cartel se
+conservó para los links compartidos con `?cat=`: así quien llega por uno ve que la
+sección no está disponible, en vez de caer en el catálogo sin explicación. El resto
+(agrupación, URL, etiquetas) sigue mirando `CATEGORIAS` completo.
 
 - **La compuerta vive dentro de `aplicarFiltros`**, antes que cualquier otro filtro.
   Está ahí y no en el contexto para que la cubra también `diagnosticarVacio`, que
@@ -779,20 +790,20 @@ panel de stock y `validarPar` la rechazaría** como clave fantasma.
 
 ## 7. Estado actual y pendientes
 
-**Catálogo actual — 6 productos, 2 categorías** (en `products.ts`, en este orden).
-Se ven **los 6**: `CATEGORIAS_PROXIMAMENTE` está vacía (ver sección 5).
+**Catálogo actual — 7 productos, 2 categorías** (en `products.ts`, en este orden).
+Se ven **6**: **Vapers está oculta** con `CATEGORIAS_PROXIMAMENTE` (ver sección 5).
 
 | Categoría (`category`) | Chip | # | Productos |
 |---|---|---|---|
-| `tecnologia` | **Tecnología** | 5 | **Parlante Bluetooth portátil** $30.999 · **Auriculares inalámbricos con cancelación de ruido** $17.000 · **Pistola de agua eléctrica recargable** $21.999 · **Cargador completo** $12.999 · **Intercomunicador para casco** $21.999 |
-| `vapers` | **Vapers** | 1 | **Vaper Recargable** $20.000 — datos **provisorios**, **sin foto** (ver abajo) |
+| `tecnologia` | **Tecnología** | 6 | **Parlante Bluetooth portátil** $30.999 · **Auriculares inalámbricos con cancelación de ruido** $17.000 · **Pistola de agua eléctrica recargable** $21.999 · **Cargador completo** $12.999 · **Intercomunicador para casco** $21.999 · **Producto nuevo (a completar)** $1 — **placeholder** (ver abajo) |
+| `vapers` | *(oculta, sin chip)* | 1 | **Vaper Recargable** $20.000 — datos **provisorios**, **sin foto** (ver abajo) |
 
-La suma de los chips (5+1) **coincide** con "Ver todo" (6): no hay multi-categoría
-(ver sección 4).
+El chip de Tecnología (6) **coincide** con "Ver todo" (6): no hay multi-categoría
+(ver sección 4) y Vapers no se cuenta porque está oculta.
 
-Los 5 de Tecnología tienen **precios por tramos de cantidad** (ver sección 6), sin
-selectores y sin badges. Tramos cargados en el código (`desde` → precio c/u; el de
-1 unidad es el precio de la tabla de arriba):
+Los 5 primeros de Tecnología tienen **precios por tramos de cantidad** (ver
+sección 6), sin selectores y sin badges. Tramos cargados en el código (`desde` →
+precio c/u; el de 1 unidad es el precio de la tabla de arriba):
 
 | Producto | Tramos |
 |---|---|
@@ -806,6 +817,25 @@ selectores y sin badges. Tramos cargados en el código (`desde` → precio c/u; 
 **Hoy ningún producto tiene selector de opciones**, ni `cartName`, ni `sinStock`,
 ni `imagenesPorOpcion`: los mecanismos siguen en el código, listos para cuando
 hagan falta.
+
+### El placeholder `tec-nuevo-1`
+
+Un producto **vacío a propósito**, para que el cliente lo complete **desde el
+panel** sin tocar código: título, descripción, precio, foto y tramos (todo eso se
+puede editar en cualquier producto; ver sección 6).
+
+- **Nombre** "Producto nuevo (a completar)" y descripción "Descripción pendiente:
+  completar desde el panel.": que se lea que falta algo.
+- **Precio $1**: imposible de confundir con un precio real. ⚠️ **Se ve en la web**
+  mientras nadie lo cambie: hay que completarlo o cargarle stock 0.
+- **Sin foto** (sale `SinFoto`), **sin selector y sin tramos**.
+- **Lleva stock** (no es `sinStock`): una fila con clave `""`. En el panel aparece
+  con "SIN CARGAR" y hasta que se le cargue cantidad la web lo muestra **Agotado**.
+  Está sumado a `limpieza-stock.sql` (7 pares) para que la limpieza no le borre la
+  fila.
+- ⚠️ **El id no describe el producto, a propósito.** Es la clave del stock y de los
+  overrides: **no renombrarlo** cuando el cliente le ponga nombre. Si hace falta
+  otro placeholder, que sea `tec-nuevo-2`.
 
 ### El reemplazo completo del catálogo (diciembre 2026)
 
@@ -882,7 +912,7 @@ regulado: si se amplía, mantener ese tono.
 
 **Terminado** ✅
 
-- **Sistema de stock real** (Neon Postgres). Hoy son **6 pares `(product_id,
+- **Sistema de stock real** (Neon Postgres). Hoy son **7 pares `(product_id,
   stock_key)` válidos**, uno por producto con clave `""` (ninguno tiene selector).
   Un producto con selector lleva **una fila por opción**, y los marcados `sinStock`
   **no llevan ninguna**. La web muestra **"Quedan N" / "Agotado"** y **bloquea
@@ -962,11 +992,12 @@ regulado: si se amplía, mantener ese tono.
 
 **Pendiente** ⏳
 
-- [ ] **Cargar el stock de los productos nuevos desde el panel.** ⚠️ **URGENTE antes
-  de deployar el reemplazo de catálogo**: sin fila de stock, la web los muestra
-  **"Agotado"** (falla cerrado), o sea **toda la categoría Tecnología agotada**.
-  Aparecen con el badge **"SIN CARGAR"**; se cargan escribiendo el número y dando
-  Guardar. ⚠️ **No correr el seed**: les pondría 10 de relleno (ver sección 8).
+- [ ] **Cargar el stock de los productos nuevos desde el panel.** ⚠️ **URGENTE**: el
+  reemplazo de catálogo ya está deployado (commit `07d64f1`) y, sin fila de stock,
+  la web los muestra **"Agotado"** (falla cerrado), o sea **toda la categoría
+  Tecnología agotada**. Aparecen con el badge **"SIN CARGAR"**; se cargan
+  escribiendo el número y dando Guardar. ⚠️ **No correr el seed**: les pondría 10
+  de relleno (ver sección 8).
 
   | Producto | Clave a cargar |
   |---|---|
@@ -975,10 +1006,20 @@ regulado: si se amplía, mantener ese tono.
   | `tec-pistola-agua` | `""` |
   | `tec-cargador` | `""` |
   | `tec-intercomunicador` | `""` |
-  | `vap-rec-2` | `""` — puede que ya la tenga, de cuando era uno de los 7 placeholders |
+  | `tec-nuevo-1` | `""` — el placeholder: cargarle stock recién cuando esté completo |
+  | `vap-rec-2` | `""` — puede que ya la tenga, de cuando era uno de los 7 placeholders. Hoy está oculta: no urge |
 
-  Son **6 filas**: coinciden con los pares válidos que genera `clavesDeStock` y con
+  Son **7 filas**: coinciden con los pares válidos que genera `clavesDeStock` y con
   la lista del SQL de limpieza.
+
+- [ ] **Completar el placeholder `tec-nuevo-1` desde el panel**: título,
+  descripción, precio (hoy **$1**, visible en la web), foto y tramos si lleva. No
+  hace falta tocar código. Ver "El placeholder `tec-nuevo-1`" arriba.
+- [ ] **Decidir los textos del rubro con Vapers oculta.** La pill del hero y el
+  tagline del navbar dicen "Tecnología · Vapers", y el título del sitio, la
+  descripción SEO y la imagen OG también nombran los vapers. **Se dejaron igual**
+  porque ocultar la categoría no implica dejar de vender vapers (se pueden seguir
+  consultando por WhatsApp); cambiarlos es una decisión de redacción del cliente.
 
 - [ ] **Confirmar los watts del cargador** con el cliente (proveedor: 35W; caja de la
   foto: 20W). Hasta entonces la descripción no dice ninguno.
@@ -991,8 +1032,8 @@ regulado: si se amplía, mantener ese tono.
   y la categoría Promos ya no existe. El botón y su mensaje fijo
   ("Hola! Quiero consultar por las promos activas.") **se dejaron como estaban** porque
   cambiarlos es una decisión de redacción del cliente.
-- [ ] **Limpieza de la base** (ver abajo): el SQL ya está regenerado con los 6 pares
-  actuales. Con el reemplazo, casi todo lo que hay en la tabla sobra.
+- [ ] **Limpieza de la base** (ver abajo): el SQL ya está regenerado con los 7 pares
+  actuales (incluye el placeholder). Con el reemplazo, casi todo lo que hay en la tabla sobra.
 - [ ] **Panel aparte para la prima del cliente** — *planificado, sin empezar*. Es ella
   la que vende, así que necesita **descontar stock** sin que eso implique darle el panel
   entero. La idea es un panel **propio**, con **cuenta propia** (su usuario en

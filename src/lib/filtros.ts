@@ -20,10 +20,17 @@ export type CategoriaFiltro = "todo" | Categoria;
    ⚠️⚠️  INTERRUPTOR TEMPORAL — CATEGORÍAS EN "PRÓXIMAMENTE"  ⚠️⚠️
 
    Las categorías que estén acá listadas:
-     · MANTIENEN su chip en la barra de filtros;
-     · al tocarlas muestran un cartel de "Próximamente" en vez de la grilla;
+     · PIERDEN su chip en la barra de filtros y su link en el footer
+       (ver `CATEGORIAS_VISIBLES`, abajo);
      · sus productos NO aparecen en ninguna vista pública — ni en su
-       categoría, ni en "Ver todo", ni en los resultados del buscador.
+       categoría, ni en "Ver todo", ni en los resultados del buscador;
+     · un link viejo con `?cat=<categoría>` muestra el cartel de
+       "Próximamente" en vez de la grilla, así quien llega por un link
+       compartido entiende que no es un error.
+
+   ⚠️ Con Termos el chip QUEDABA visible y el cartel salía al tocarlo.
+   Desde que se ocultó Vapers (diciembre 2026) el chip se saca: se pidió
+   que la categoría directamente no se vea.
 
    ─── PARA REACTIVAR UNA CATEGORÍA ───
    Sacarla de esta lista. Nada más: no hay que tocar ningún componente ni
@@ -34,12 +41,17 @@ export type CategoriaFiltro = "todo" | Categoria;
    sus fotos y su stock, y el panel de admin los sigue listando para poder
    cargarles stock mientras están ocultos.
 
-   Hoy la lista está VACÍA: todas las categorías están visibles. El
-   mecanismo queda para la próxima vez que una categoría se quede sin
-   stock — mostrar todos sus productos en "Agotado" es peor que no
-   mostrarlos.
+   Hoy está oculta VAPERS. Su único producto (`vap-rec-2`, el testigo de
+   la regla legal) sigue en products.ts sin cambios.
    ══════════════════════════════════════════════════════════════ */
-export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = [];
+export const CATEGORIAS_PROXIMAMENTE: readonly Categoria[] = ["vapers"];
+
+/** Los chips que se muestran: todas las categorías menos las ocultas.
+ *  "todo" siempre está. La usan la barra de filtros y el footer; el resto
+ *  (agrupación, URL, etiquetas) sigue mirando `CATEGORIAS` completo. */
+export const CATEGORIAS_VISIBLES = CATEGORIAS.filter(
+  (c) => c.id === "todo" || !CATEGORIAS_PROXIMAMENTE.includes(c.id)
+);
 
 /** ¿La categoría elegida está en modo "Próximamente"?
  *  "todo" nunca lo está: es la vista sin filtrar. */

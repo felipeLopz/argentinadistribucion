@@ -228,6 +228,24 @@ export const products: Product[] = [
     ],
     category: "tecnologia",
   },
+  {
+    /* ⚠️ PLACEHOLDER para que el cliente lo complete DESDE EL PANEL:
+       título, descripción, precio, foto y tramos. Por eso no lleva foto
+       (sale el placeholder de SinFoto), ni selector, ni tramos.
+
+       El precio de $1 es a propósito: es imposible confundirlo con un
+       precio real, y así salta a la vista si alguien se olvida de
+       cargarlo.
+
+       ⚠️ El id NO describe el producto a propósito: el cliente le va a
+       poner el nombre que quiera desde el panel, y el id es la clave del
+       stock y de los overrides. NO renombrarlo cuando se sepa qué es. */
+    id: "tec-nuevo-1",
+    name: "Producto nuevo (a completar)",
+    description: "Descripción pendiente: completar desde el panel.",
+    price: 1,
+    category: "tecnologia",
+  },
 
   /* ═══ VAPERS ═══
      Descripciones deliberadamente técnicas: formato, batería, capacidad.

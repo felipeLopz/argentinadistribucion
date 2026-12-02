@@ -1,9 +1,9 @@
 "use client";
 
 import { Fish, Instagram, MessageCircle, Mail, MapPin, Truck, Heart } from "lucide-react";
-import { CATEGORIAS, navSections, storeName, contactConfig } from "@/lib/products";
+import { navSections, storeName, contactConfig } from "@/lib/products";
 import { useFiltros } from "@/lib/filtros-context";
-import type { CategoriaFiltro } from "@/lib/filtros";
+import { CATEGORIAS_VISIBLES, type CategoriaFiltro } from "@/lib/filtros";
 
 /* ═══════════════════════════════════════════════
    FOOTER — Diseño "Estadio Nocturno"
@@ -72,8 +72,9 @@ export default function Footer() {
                 </button>
               </li>
 
-              {/* Categorías: activan el chip, no scrollean a una sección */}
-              {CATEGORIAS.filter((c) => c.id !== "todo").map((c) => (
+              {/* Categorías: activan el chip, no scrollean a una sección.
+                  Las ocultas no aparecen, igual que su chip. */}
+              {CATEGORIAS_VISIBLES.filter((c) => c.id !== "todo").map((c) => (
                 <li key={c.id}>
                   <button
                     onClick={() => irACategoria(c.id as CategoriaFiltro)}
