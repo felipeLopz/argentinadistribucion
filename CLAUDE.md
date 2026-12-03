@@ -71,7 +71,8 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `src/lib/utils.ts` | Helper `cn()` (clases). |
 | `src/app/layout.tsx` | Layout raíz: fuentes, metadata SEO, favicon (🐟), `CartProvider`, `StockProvider`, `Toaster`. |
 | `src/app/page.tsx` | **Home**: `FiltrosProvider` + Navbar / Hero / **Catalogo** / Contacto / Footer. El carrito y el modal son estado local. |
-| `src/app/carrito/page.tsx` | **Checkout**: formulario + validación + **genera el mensaje de WhatsApp** (`window.open(wa.me?text=...)`) + pantalla "pedido enviado". |
+| `src/app/carrito/page.tsx` | **Checkout**: formulario con **tres opciones de entrega** (Retirar / Envío local / Otra provincia por Andreani) + `window.open(wa.me?text=...)` + pantalla "pedido enviado". El mensaje y la validación NO viven acá: están en `pedido.ts`. |
+| `src/lib/pedido.ts` | **Lógica pura del pedido**: `armarMensajePedido` (el texto de WhatsApp), `validarPedido` (con los mensajes de error), `PROVINCIAS`, `ORDEN_CAMPOS` y la normalización de DNI y código postal. Sin React ni navegador. Ver sección 9. |
 | `src/app/globals.css` | Tailwind + **tokens del theme** + utilidades (`.font-archivo`, `.text-gold-gradient`, `.hero-glow`, etc.). |
 | `src/components/home/` | Componentes de la landing (ver abajo). |
 | `src/components/ui/` | Solo `toast.tsx` + `toaster.tsx` (montado en layout, hoy no se dispara). |
@@ -290,9 +291,9 @@ el panel al subir una foto (blur 26, calidad 82).
 
 - **NO tocar sin cuidado** (es la conversión de la venta):
   - La lógica del carrito → `src/lib/cart-context.tsx`.
-  - La **generación del mensaje de WhatsApp del checkout** → función `confirmar()` en
-    `src/app/carrito/page.tsx`. Al sumar el segundo número, y al sacarlo, se tocó
-    **una sola línea** (a qué link abre); el mensaje quedó idéntico. Ver sección 9.
+  - La **generación del mensaje de WhatsApp del checkout** → `armarMensajePedido`
+    en `src/lib/pedido.ts` (antes vivía adentro de `confirmar()`; se extrajo para
+    poder probarlo). Cualquier cambio se compara contra la referencia: ver sección 9.
 - **El carrito NO entiende de promos**: badges, ofertas y precio tachado se
   resuelven *antes* y el ítem entra ya armado, con su `price`.
   ⚠️ **La única excepción son los tramos**, y es **aditiva**: el ítem trae
@@ -626,7 +627,8 @@ panel.
   el mismo objeto. Verificado con el SHA-256 del `localStorage` antes y después.
 - `precioDeEscala` es **defensiva** (lee de `localStorage`): con una escala
   corrupta, el ítem se queda con el precio que ya tenía.
-- **`confirmar()` NO se tocó**: el mensaje sale con `price × cantidad` igual que
+- **El armado del mensaje NO se tocó** (entonces en `confirmar()`, hoy en
+  `armarMensajePedido`): sale con `price × cantidad` igual que
   siempre (`Parlante x3 — $88.500`).
 
 **Qué se ve**
@@ -1048,26 +1050,17 @@ tengan fila van a salir "Agotado" (ver Pendientes).
   del pedido idéntico a la referencia en tres pedidos (sólo cambia el número), cero
   rastros en el código y en la página renderizada, y Contacto a 375, 768 y 1280.
   De paso, los auriculares perdieron el "con cancelación de ruido" que no tenían.
+- **Opciones de envío en el checkout** (ver "El checkout: tres opciones de entrega"
+  en la sección 9): Retirar, Envío local (Mendoza) y Otra provincia por Andreani,
+  con el mensaje y la validación extraídos a `pedido.ts`. Verificado: 33 pruebas
+  puras (envío local **idéntico** al armado viejo en los tres pedidos de
+  referencia; retirar igual menos la dirección; el bloque de Andreani; la
+  validación), y en el navegador por el camino real (`window.open` atrapado):
+  mismos SHA-256 de referencia para envío local, el de retirar esperado, el
+  mensaje de Andreani, los 8 errores con el foco en el primero, y el layout a 375,
+  768 y 1280.
 
 **Pendiente** ⏳
-
-- [ ] **Opciones de envío en el checkout** — *plan aprobado, a medio hacer*. Hecha
-  la parte de contactos (un solo WhatsApp); falta el formulario. Lo aprobado:
-  - Tres opciones, **apiladas en mobile**: **Retirar** (sin dirección, con horario),
-    **Envío local (Mendoza)** (como hoy: su mensaje tiene que quedar **idéntico**) y
-    **Envío a otra provincia** por Andreani (sin horario), con 8 campos
-    obligatorios: nombre y apellido, DNI, celular, mail, sucursal de Andreani,
-    provincia (**Mendoza incluida**, por el interior mendocino), localidad y código
-    postal. Nombre, teléfono y email se comparten entre opciones.
-  - Bajo "otra provincia": "El costo del envío se cotiza según tu ubicación y se
-    coordina por WhatsApp", y un link al buscador de sucursales de Andreani.
-  - Aviso de a dónde van los datos (por WhatsApp al vendedor; la página no los guarda).
-  - El armado del mensaje **se extrae a una función pura** en `src/lib/pedido.ts`
-    (decisión del usuario): al hacerlo, actualizar la regla "No reestructurar
-    `confirmar()`" de la sección 9 explicando por qué cambió. Para comparar, la
-    referencia se regenera desde git: el armado actual copiado tal cual del
-    commit anterior a la extracción, contra la función nueva, con los mismos
-    pedidos de prueba.
 
 - [ ] **Cargar el stock de los productos nuevos desde el panel.** ⏸️ **CONGELADO
   mientras el stock esté apagado** (ver "El stock está APAGADO" arriba): hoy la web
@@ -1253,7 +1246,7 @@ porque no falla: manda al cliente a un chat equivocado sin que nadie se entere.
 
 **`linkWhatsApp(mensaje)`** (`products.ts`) arma el link con un mensaje ya escrito.
 Lo usan el hero, la card, el modal y la pantalla de "pedido enviado". El pedido del
-checkout arma el suyo en `confirmar()`, aparte.
+checkout arma el suyo con `armarMensajePedido` (`pedido.ts`), aparte.
 
 | Dónde | Qué abre |
 |---|---|
@@ -1274,23 +1267,83 @@ Las consultas son **links de verdad** (`<a target="_blank">`), no botones con
 > Email de Contacto y el renglón del Footer desaparecieron.** Contacto quedó en 3
 > tarjetas (WhatsApp, Instagram, Envíos).
 
-### ⚠️ El mensaje del pedido NO cambió: sólo cambió a quién se le manda
+### ⚠️ El mensaje del pedido: ahora es una función pura, y se prueba contra la referencia
 
-Al sumar el segundo número y al volver a sacarlo, en `confirmar()` sólo se tocó el
-link del `window.open`. El código que arma el mensaje quedó **idéntico** (27
-líneas, mismo SHA-256). Se verificó además por el camino real, atrapando el
-`window.open` en el navegador con tres pedidos de prueba (envío sin email, retiro
-con tres productos, y uno con variante y caracteres que hay que codificar): **mismo
-SHA-256 del texto y de la query codificada**, y las URLs difieren sólo en el número.
+**La regla cambió.** Antes decía *"no reestructurar `confirmar()`"*: el mensaje
+vivía adentro de esa función del componente, y la única forma de comprobar que no
+se había roto era por el navegador. Mientras los cambios fueron de una línea (a
+qué número se manda, al sumar y al sacar el segundo vendedor) no tocarlo era lo
+más seguro, y así se hizo: el armado quedó **idéntico** (27 líneas, mismo SHA-256).
 
-**No reestructurar `confirmar()` para "acomodar" el destinatario.** El destinatario
-es un dato de una línea; el mensaje es lo que nunca falló.
+Con las **tres opciones de entrega** el mensaje sí tenía que cambiar, así que se
+extrajo a **`armarMensajePedido`** en `src/lib/pedido.ts` (decisión del usuario).
+El objetivo de la regla vieja —que el mensaje no se rompa— se cumple mejor así:
+una función pura se compara contra el armado anterior con los mismos pedidos de
+prueba, en milisegundos y sin navegador. `confirmar()` quedó en validar, armar
+con esa función y abrir el link.
+
+**La regla de ahora: cualquier cambio a `armarMensajePedido` se compara contra la
+referencia antes de commitear.** Cómo se hizo (y cómo repetirlo):
+
+1. El armado viejo se saca **de git**, copiado tal cual del commit anterior a la
+   extracción (`68081bf`, `src/app/carrito/page.tsx`, desde `const lineas` hasta
+   el `.join`), y se envuelve en una función de prueba.
+2. Se corren los tres pedidos de referencia (envío sin email; retiro con tres
+   productos y email; envío con variante, comillas, `&`, `+`, `#` y `°`) por las
+   dos funciones, con `jiti`.
+3. Resultado: **envío local idéntico byte a byte** en los tres; **retirar igual
+   menos el renglón de dirección** (que retirar ya no pide). Los SHA-256 del texto
+   coinciden además con los que se midieron en el navegador antes del cambio.
+4. Se repitió en el navegador, por el camino real (`window.open` atrapado): mismo
+   SHA-256 del texto y de la query codificada para envío local.
 
 ⚠️ **Los renglones en blanco del mensaje NUNCA llegan a WhatsApp.** El array tiene
 renglones vacíos para separar bloques, pero termina en `.filter(Boolean)`, que los
 borra junto con los opcionales vacíos (el email). El pedido llega como un bloque
-corrido. Es así desde siempre y se deja así: cambiarlo cambia el mensaje. Para
-separar bloques visualmente sirve la línea `━━━━`, que el filtro no borra.
+corrido. Es así desde siempre y se deja así: cambiarlo cambia el mensaje de envío
+local. Para separar bloques visualmente sirve la línea `━━━━`, que el filtro no
+borra (el bloque de Andreani la usa).
+
+### El checkout: tres opciones de entrega
+
+| | Retirar | Envío local (Mendoza) | Otra provincia (Andreani) |
+|---|---|---|---|
+| Nombre | ✔ | ✔ | ✔ (con apellido: ≥ 2 palabras) |
+| Teléfono | ✔ | ✔ | ✔ (se rotula "Celular") |
+| Email | opcional | opcional | **obligatorio** (se rotula "Mail") |
+| Dirección | — | ✔ | — |
+| Horario | ✔ ("de retiro") | ✔ ("de entrega") | — |
+| DNI, sucursal, provincia, localidad, CP | — | — | ✔ |
+| "🚚 Entrega" en el mensaje | Retiro en persona | Envío a domicilio | Envío a otra provincia por Andreani |
+
+- **Nombre, teléfono y email se comparten** entre las tres. Lo escrito en una
+  opción se conserva al cambiar a otra, pero **sólo se valida y se manda lo de la
+  opción elegida**: una dirección escrita en Envío local no se cuela en un pedido
+  de Retirar (probado).
+- Al cambiar de opción se borran los errores de los campos que dejan de verse.
+- **El mensaje de Andreani** va en su propio bloque entre líneas `━━━━`, con el
+  título `📦 *DATOS PARA ANDREANI*` y un renglón `*Etiqueta:* valor` por campo, en
+  el orden del formulario de Andreani. Los datos salen **normalizados**: sin
+  espacios repetidos, el **DNI sólo con números** (se puede escribir con puntos) y
+  el **código postal en mayúsculas** (acepta 4 números o el CPA, `M5500ABC`).
+- **Provincias**: las 24 jurisdicciones, **Mendoza incluida** (el interior
+  mendocino también va por Andreani). Es un `select`, no texto libre.
+- Bajo "Otra provincia": "El costo del envío se cotiza según tu ubicación y se
+  coordina por WhatsApp" y el link al buscador de sucursales
+  (`https://www.andreani.com/buscar-sucursal`, en singular: `/sucursales` da 404).
+- Debajo de "Datos de entrega", en las tres opciones, el aviso de que los datos
+  van por WhatsApp al vendedor y **la página no los guarda**.
+- **Errores**: mensajes en castellano llano con ejemplo ("El DNI tiene 7 u 8
+  números (ej: 30.123.456)"). Al confirmar con errores se scrollea al **primero**
+  y recibe el foco, y arriba del botón sale "Faltan completar N datos: están
+  marcados en rojo". Cada campo con error lleva `aria-invalid` y
+  `aria-describedby`.
+- **Layout**: las tres opciones van **apiladas** en mobile y también en la columna
+  angosta de desktop (desde `lg`); en fila sólo entre `sm` y `lg`, donde sobra
+  ancho. Provincia y Localidad, lado a lado sólo en ese mismo rango (en la
+  columna de desktop, 175px cortaban "Ciudad Autónoma de Buenos Aires").
+- En mobile: teclado numérico para DNI y CP, `type="tel"` y `type="email"`, y
+  `autocomplete` en nombre, teléfono, email, dirección, provincia, localidad y CP.
 
 ## 10. Cómo correr el proyecto
 

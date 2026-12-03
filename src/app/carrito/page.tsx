@@ -21,6 +21,13 @@ import {
   ShoppingCart,
   ShieldCheck,
   Package,
+  IdCard,
+  Store,
+  Building2,
+  MapPinned,
+  Hash,
+  ExternalLink,
+  Lock,
 } from "lucide-react";
 import { useCart } from "@/lib/cart-context";
 import { useStock } from "@/lib/stock-context";
@@ -28,6 +35,25 @@ import { contactConfig, linkWhatsApp, products, storeName } from "@/lib/products
 import { controlaStock, STOCK_ACTIVO } from "@/lib/stock-config";
 import { ahorroPorUnidadDeEscala, proximoTramoDeEscala } from "@/lib/tramos";
 import SinFoto from "@/components/home/SinFoto";
+import {
+  armarMensajePedido,
+  DATOS_VACIOS,
+  ORDEN_CAMPOS,
+  PROVINCIAS,
+  validarPedido,
+  type CampoPedido,
+  type DatosPedido,
+  type MetodoEntrega,
+} from "@/lib/pedido";
+
+/* Las tres formas de recibir el pedido. Apiladas en mobile. */
+const METODOS: { id: MetodoEntrega; titulo: string; detalle: string; icono: React.ReactNode }[] = [
+  { id: "retiro", titulo: "Retirar", detalle: "Coordinás el horario de retiro", icono: <Store className="h-4 w-4" /> },
+  { id: "local", titulo: "Envío local", detalle: "Mendoza", icono: <Truck className="h-4 w-4" /> },
+  { id: "andreani", titulo: "Otra provincia", detalle: "Por Andreani, a sucursal", icono: <Package className="h-4 w-4" /> },
+];
+
+const BUSCADOR_ANDREANI = "https://www.andreani.com/buscar-sucursal";
 
 const HORARIOS = [
   "08:00 - 10:00",
@@ -45,64 +71,55 @@ export default function CarritoPage() {
      que el stock no alcanza a cubrir. */
   const { stockDeClave } = useStock();
 
-  const [metodoEntrega, setMetodoEntrega] = useState<"envio" | "retiro">("envio");
-  const [nombre, setNombre] = useState("");
-  const [direccion, setDireccion] = useState("");
-  const [telefono, setTelefono] = useState("");
-  const [email, setEmail] = useState("");
-  const [horario, setHorario] = useState("");
-  const [errores, setErrores] = useState<Record<string, string>>({});
+  /* Un solo estado para todo el formulario. Nombre, teléfono y email se
+     comparten entre las tres opciones; lo escrito en una opción se
+     conserva al cambiar a otra, pero sólo se valida y se manda lo de la
+     opción elegida (ver `validarPedido` en pedido.ts). */
+  const [datos, setDatos] = useState<DatosPedido>(DATOS_VACIOS);
+  const [errores, setErrores] = useState<Partial<Record<CampoPedido, string>>>({});
   const [enviado, setEnviado] = useState(false);
+  const { metodo } = datos;
+  const andreani = metodo === "andreani";
 
-  const validar = (): boolean => {
-    const e: Record<string, string> = {};
-    if (items.length === 0) e.vacio = "El carrito está vacío";
-    if (!nombre.trim()) e.nombre = "Ingresá tu nombre completo";
-    if (!direccion.trim()) e.direccion = "Ingresá tu dirección";
-    if (!telefono.trim()) e.telefono = "Ingresá tu teléfono";
-    else if (!/^\d{7,15}$/.test(telefono.replace(/[\s\-()]/g, "")))
-      e.telefono = "Número de teléfono inválido";
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-      e.email = "Email inválido";
-    if (!horario) e.horario = "Seleccioná un horario";
-    setErrores(e);
-    return Object.keys(e).length === 0;
+  const cambiar = (campo: CampoPedido, valor: string) => {
+    setDatos((d) => ({ ...d, [campo]: valor }));
+    if (errores[campo]) setErrores((prev) => ({ ...prev, [campo]: "" }));
   };
 
+  /* Al cambiar de opción se olvidan los errores de los campos que dejan de
+     verse, y los que siguen visibles se recalculan (el mensaje del nombre,
+     por ejemplo, no es el mismo para Andreani). */
+  const elegirMetodo = (m: MetodoEntrega) => {
+    setDatos((d) => ({ ...d, metodo: m }));
+    setErrores((prev) => {
+      const nuevos = validarPedido({ ...datos, metodo: m });
+      const quedan: Partial<Record<CampoPedido, string>> = {};
+      for (const k of Object.keys(prev) as CampoPedido[])
+        if (prev[k] && nuevos[k]) quedan[k] = nuevos[k];
+      return quedan;
+    });
+  };
+
+  const cantErrores = Object.values(errores).filter(Boolean).length;
+
   const confirmar = () => {
-    if (!validar()) return;
+    if (items.length === 0) return;
+    const e = validarPedido(datos);
+    setErrores(e);
+    const primero = ORDEN_CAMPOS.find((c) => e[c]);
+    if (primero) {
+      /* Lleva al primer campo con error: centrado, para que no quede
+         tapado por el encabezado fijo. */
+      const el = document.getElementById(primero);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
+      return;
+    }
 
-    const lineas = items.map(
-      (i, idx) =>
-        `${idx + 1}. ${i.name}${i.variante ? ` - ${i.variante}` : ""} x${i.cantidad} — $${(i.price * i.cantidad).toLocaleString("es-AR")}`
-    );
+    /* El mensaje se arma en `armarMensajePedido` (pedido.ts), una función
+       pura probada contra el armado anterior: envío local sale idéntico. */
+    const msg = armarMensajePedido(items, totalItems, totalPrice, datos);
 
-    const msg = [
-      `*PEDIDO NUEVO — ${storeName}*`,
-      ``,
-      `🛒 *Productos (${totalItems} unidades):*`,
-      ...lineas,
-      ``,
-      `━━━━━━━━━━━━━━━━`,
-      `💵 *Total del pedido:* $${totalPrice.toLocaleString("es-AR")}`,
-      ``,
-      `*Datos del cliente:*`,
-      `👤 *Nombre:* ${nombre}`,
-      `📍 *Dirección:* ${direccion}`,
-      `📱 *Teléfono:* ${telefono}`,
-      email ? `📧 *Email:* ${email}` : "",
-      ``,
-      `🚚 *Entrega:* ${metodoEntrega === "envio" ? "Envío a domicilio" : "Retiro en persona"}`,
-      `🕐 *Horario:* ${horario}`,
-      ``,
-      `Por favor confirmá la disponibilidad y el total. ¡Gracias!`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    /* Un solo número. El `msg` de arriba se arma exactamente igual que
-       siempre: al sumar y al sacar el segundo número sólo cambió a qué
-       link se abre. */
     window.open(
       `${contactConfig.whatsappLink}?text=${encodeURIComponent(msg)}`,
       "_blank",
@@ -112,47 +129,66 @@ export default function CarritoPage() {
     setEnviado(true);
   };
 
-  const campo = (
-    label: string,
-    id: string,
-    value: string,
-    setter: (v: string) => void,
-    icon: React.ReactNode,
-    type = "text",
-    placeholder: string,
-    required = true,
-    opcional = false
-  ) => (
-    <div>
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)] mb-1.5">
-        {icon}
-        {label}
-        {opcional && <span className="text-xs font-normal text-[var(--mut)]">(opcional)</span>}
-        {required && <span className="text-red-400 text-xs">*</span>}
-      </label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => {
-          setter(e.target.value);
-          if (errores[id]) setErrores((prev) => ({ ...prev, [id]: "" }));
-        }}
-        placeholder={placeholder}
-        className={`w-full rounded-xl border bg-white/[0.04] px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--mut)] outline-none transition focus:ring-2 ${
-          errores[id]
-            ? "border-red-400/60 focus:border-red-400 focus:ring-[rgba(248,113,113,0.2)]"
-            : "border-[var(--line)] focus:border-[var(--gold)] focus:ring-[rgba(184,179,171,0.35)]"
-        }`}
-      />
-      {errores[id] && (
-        <p className="mt-1 flex items-center gap-1 text-xs text-red-400">
-          <AlertCircle className="h-3 w-3" />
-          {errores[id]}
-        </p>
+  const claseControl = (id: CampoPedido) =>
+    `w-full rounded-xl border bg-white/[0.04] px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--mut)] outline-none transition focus:ring-2 ${
+      errores[id]
+        ? "border-red-400/60 focus:border-red-400 focus:ring-[rgba(248,113,113,0.2)]"
+        : "border-[var(--line)] focus:border-[var(--gold)] focus:ring-[rgba(184,179,171,0.35)]"
+    }`;
+
+  const etiqueta = (id: CampoPedido, label: string, icon: React.ReactNode, opcional: boolean) => (
+    <label htmlFor={id} className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)] mb-1.5">
+      {icon}
+      {label}
+      {opcional ? (
+        <span className="text-xs font-normal text-[var(--mut)]">(opcional)</span>
+      ) : (
+        <span className="text-red-400 text-xs">*</span>
       )}
+    </label>
+  );
+
+  const mensajeError = (id: CampoPedido) =>
+    errores[id] ? (
+      <p id={`${id}-error`} className="mt-1 flex items-center gap-1 text-xs text-red-400">
+        <AlertCircle className="h-3 w-3 shrink-0" />
+        {errores[id]}
+      </p>
+    ) : null;
+
+  const campo = (o: {
+    id: CampoPedido;
+    label: string;
+    icon: React.ReactNode;
+    placeholder: string;
+    type?: string;
+    opcional?: boolean;
+    inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+    autoComplete?: string;
+    maxLength?: number;
+  }) => (
+    <div>
+      {etiqueta(o.id, o.label, o.icon, !!o.opcional)}
+      <input
+        id={o.id}
+        name={o.id}
+        type={o.type ?? "text"}
+        value={datos[o.id]}
+        onChange={(e) => cambiar(o.id, e.target.value)}
+        placeholder={o.placeholder}
+        inputMode={o.inputMode}
+        autoComplete={o.autoComplete}
+        maxLength={o.maxLength}
+        required={!o.opcional}
+        aria-invalid={errores[o.id] ? true : undefined}
+        aria-describedby={errores[o.id] ? `${o.id}-error` : undefined}
+        className={claseControl(o.id)}
+      />
+      {mensajeError(o.id)}
     </div>
   );
+
+  const icono = (I: typeof User) => <I className="h-4 w-4 text-[var(--mut)]" />;
 
   return (
     <div className="font-archivo min-h-screen bg-[var(--navy)] text-[var(--ink)]">
@@ -390,87 +426,206 @@ export default function CarritoPage() {
 
                   <div className="rounded-2xl border border-[var(--line)] bg-[rgba(var(--navy-3-rgb),0.5)] p-6">
                     <h2 className="mb-1 text-xl font-bold text-white">Datos de entrega</h2>
-                    <p className="mb-6 text-sm text-[var(--mut)]">Completá tus datos para confirmar la compra.</p>
+                    <p className="text-sm text-[var(--mut)]">Completá tus datos para confirmar la compra.</p>
+                    {/* A dónde van los datos: la web no guarda nada. */}
+                    <p className="mb-6 mt-2 flex items-start gap-2 text-xs leading-relaxed text-[var(--mut)]">
+                      <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--blue-l)]" />
+                      Tus datos se envían por WhatsApp al vendedor junto con el pedido, sólo para coordinar la
+                      entrega. La página no los guarda.
+                    </p>
 
-                    {/* fieldset/legend: agrupa los botones para el lector de
-                        pantalla. Se resetean los estilos por defecto del
-                        navegador (borde, padding, margen y el min-width
-                        automático) para que se vea igual que antes. */}
+                    {/* fieldset/legend: agrupa las opciones para el lector de
+                        pantalla, con los estilos por defecto del navegador
+                        reseteados. Apiladas en mobile y en la columna angosta
+                        de desktop; en fila sólo cuando hay ancho (sm a lg). */}
                     <fieldset className="mb-5 m-0 min-w-0 border-0 p-0">
                       <legend className="mb-3 flex items-center gap-2 p-0 text-sm font-semibold text-[var(--ink)]">
                         <Truck className="h-4 w-4 text-[var(--blue-l)]" />
                         Método de entrega
                       </legend>
-                      <div className="grid grid-cols-2 gap-3">
-                        <button
-                          onClick={() => setMetodoEntrega("envio")}
-                          className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold transition-all cursor-pointer ${
-                            metodoEntrega === "envio"
-                              ? "border-[var(--blue-l)] bg-[rgba(196,191,183,0.15)] text-white"
-                              : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60"
-                          }`}
-                        >
-                          <Truck className="h-4 w-4" />
-                          Envío
-                        </button>
-                        <button
-                          onClick={() => setMetodoEntrega("retiro")}
-                          className={`flex items-center justify-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-semibold transition-all cursor-pointer ${
-                            metodoEntrega === "retiro"
-                              ? "border-[var(--blue-l)] bg-[rgba(196,191,183,0.15)] text-white"
-                              : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60"
-                          }`}
-                        >
-                          <MapPin className="h-4 w-4" />
-                          Retiro
-                        </button>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
+                        {METODOS.map((m) => {
+                          const activo = metodo === m.id;
+                          return (
+                            <button
+                              key={m.id}
+                              type="button"
+                              aria-pressed={activo}
+                              onClick={() => elegirMetodo(m.id)}
+                              className={`flex items-center gap-3 rounded-xl border-2 px-4 py-3 text-left transition-all cursor-pointer ${
+                                activo
+                                  ? "border-[var(--blue-l)] bg-[rgba(196,191,183,0.15)] text-white"
+                                  : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60"
+                              }`}
+                            >
+                              <span className="shrink-0">{m.icono}</span>
+                              <span className="min-w-0">
+                                <span className="block text-sm font-semibold">{m.titulo}</span>
+                                <span className="block text-xs font-normal text-[var(--mut)]">{m.detalle}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </fieldset>
 
-                    <div className="space-y-4">
-                      {campo("Nombre y apellido", "nombre", nombre, setNombre, <User className="h-4 w-4 text-[var(--mut)]" />, "text", "Ej: Juan Pérez")}
-                      {campo(
-                        metodoEntrega === "envio" ? "Dirección completa" : "Dirección de retiro",
-                        "direccion", direccion, setDireccion, <MapPin className="h-4 w-4 text-[var(--mut)]" />, "text",
-                        metodoEntrega === "envio" ? "Calle, número, piso, ciudad, CP" : "Dirección donde retirás"
-                      )}
-                      {campo("Número de teléfono", "telefono", telefono, setTelefono, <Phone className="h-4 w-4 text-[var(--mut)]" />, "tel", "Ej: 2615551234")}
-                      {campo("Correo electrónico", "email", email, setEmail, <Mail className="h-4 w-4 text-[var(--mut)]" />, "email", "Ej: tu@email.com", false, true)}
+                    {/* Otra provincia: el costo y el buscador de sucursales.
+                        Aparece con un fundido, sin animar la altura. */}
+                    {andreani && (
+                      <motion.div
+                        key="nota-andreani"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: 0.25 }}
+                        className="mb-5 rounded-xl border border-[var(--line)] bg-white/[0.03] p-4 text-xs leading-relaxed text-[var(--mut)]"
+                      >
+                        <p>El costo del envío se cotiza según tu ubicación y se coordina por WhatsApp.</p>
+                        <a
+                          href={BUSCADOR_ANDREANI}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-flex items-center gap-1.5 font-semibold text-[var(--gold-l)] underline-offset-2 hover:underline"
+                        >
+                          Buscá tu sucursal de Andreani más cercana
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </motion.div>
+                    )}
 
-                      {/* Mismo criterio que "Método de entrega": fieldset/legend
-                          con los estilos por defecto reseteados. */}
-                      <fieldset className="m-0 min-w-0 border-0 p-0">
-                        <legend className="mb-1.5 flex items-center gap-2 p-0 text-sm font-semibold text-[var(--ink)]">
-                          <Clock className="h-4 w-4 text-[var(--mut)]" />
-                          Horario de {metodoEntrega === "envio" ? "entrega" : "retiro"}
-                          <span className="text-red-400 text-xs">*</span>
-                        </legend>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {HORARIOS.map((h) => (
-                            <button
-                              key={h}
-                              onClick={() => {
-                                setHorario(h);
-                                if (errores.horario) setErrores((prev) => ({ ...prev, horario: "" }));
-                              }}
-                              className={`rounded-xl border-2 px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
-                                horario === h
-                                  ? "border-[var(--blue-l)] bg-gradient-to-br from-[var(--blue-l)] to-[var(--blue)] text-[#1c1c1e] shadow-md"
-                                  : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60 hover:bg-white/[0.04]"
-                              }`}
-                            >
-                              {h}
-                            </button>
-                          ))}
-                        </div>
-                        {errores.horario && (
-                          <p className="mt-1 flex items-center gap-1 text-xs text-red-400">
-                            <AlertCircle className="h-3 w-3" />
-                            {errores.horario}
-                          </p>
-                        )}
-                      </fieldset>
+                    <div className="space-y-4">
+                      {andreani && (
+                        <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-[var(--gold)]">
+                          Datos para el envío por Andreani
+                        </h3>
+                      )}
+                      {campo({ id: "nombre", label: "Nombre y apellido", icon: icono(User), placeholder: "Ej: Juan Pérez", autoComplete: "name" })}
+                      {andreani &&
+                        campo({ id: "dni", label: "DNI", icon: icono(IdCard), placeholder: "Ej: 30.123.456", inputMode: "numeric", maxLength: 12 })}
+                      {campo({
+                        id: "telefono",
+                        label: andreani ? "Celular" : "Número de teléfono",
+                        icon: icono(Phone),
+                        placeholder: "Ej: 2615551234",
+                        type: "tel",
+                        autoComplete: "tel",
+                      })}
+                      {campo({
+                        id: "email",
+                        label: andreani ? "Mail" : "Correo electrónico",
+                        icon: icono(Mail),
+                        placeholder: "Ej: tu@email.com",
+                        type: "email",
+                        autoComplete: "email",
+                        opcional: !andreani,
+                      })}
+                      {metodo === "local" &&
+                        campo({
+                          id: "direccion",
+                          label: "Dirección completa",
+                          icon: icono(MapPin),
+                          placeholder: "Calle, número, piso, ciudad, CP",
+                          autoComplete: "street-address",
+                        })}
+
+                      {andreani && (
+                        <>
+                          {campo({
+                            id: "sucursal",
+                            label: "Dirección de la sucursal de Andreani",
+                            icon: icono(Building2),
+                            placeholder: "Ej: Av. Colón 1234, Córdoba",
+                          })}
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-1">
+                            <div>
+                              {etiqueta("provincia", "Provincia", icono(MapPinned), false)}
+                              <select
+                                id="provincia"
+                                name="provincia"
+                                value={datos.provincia}
+                                onChange={(e) => cambiar("provincia", e.target.value)}
+                                autoComplete="address-level1"
+                                required
+                                aria-invalid={errores.provincia ? true : undefined}
+                                aria-describedby={errores.provincia ? "provincia-error" : undefined}
+                                className={`${claseControl("provincia")} h-[46px] cursor-pointer ${datos.provincia ? "" : "text-[var(--mut)]"}`}
+                              >
+                                <option value="" disabled className="bg-[var(--navy-2)]">
+                                  Elegí tu provincia
+                                </option>
+                                {PROVINCIAS.map((p) => (
+                                  <option key={p} value={p} className="bg-[var(--navy-2)] text-[var(--ink)]">
+                                    {p}
+                                  </option>
+                                ))}
+                              </select>
+                              {mensajeError("provincia")}
+                            </div>
+                            {campo({
+                              id: "localidad",
+                              label: "Localidad",
+                              icon: icono(MapPin),
+                              placeholder: "Ej: San Rafael",
+                              autoComplete: "address-level2",
+                            })}
+                          </div>
+                          {campo({
+                            id: "codigoPostal",
+                            label: "Código postal",
+                            icon: icono(Hash),
+                            placeholder: "Ej: 5000",
+                            inputMode: "numeric",
+                            autoComplete: "postal-code",
+                            maxLength: 8,
+                          })}
+                        </>
+                      )}
+
+                      {/* Horario: retirar y envío local. Otra provincia no lo
+                          lleva (se entrega en la sucursal). */}
+                      {!andreani && (
+                        <fieldset className="m-0 min-w-0 border-0 p-0">
+                          <legend className="mb-1.5 flex items-center gap-2 p-0 text-sm font-semibold text-[var(--ink)]">
+                            <Clock className="h-4 w-4 text-[var(--mut)]" />
+                            Horario de {metodo === "local" ? "entrega" : "retiro"}
+                            <span className="text-red-400 text-xs">*</span>
+                          </legend>
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                            {HORARIOS.map((h, idx) => (
+                              <button
+                                key={h}
+                                id={idx === 0 ? "horario" : undefined}
+                                type="button"
+                                aria-pressed={datos.horario === h}
+                                aria-describedby={errores.horario ? "horario-error" : undefined}
+                                onClick={() => cambiar("horario", h)}
+                                className={`rounded-xl border-2 px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer ${
+                                  datos.horario === h
+                                    ? "border-[var(--blue-l)] bg-gradient-to-br from-[var(--blue-l)] to-[var(--blue)] text-[#1c1c1e] shadow-md"
+                                    : errores.horario
+                                      ? "border-red-400/60 text-[var(--mut)] hover:border-[var(--blue-l)]/60 hover:bg-white/[0.04]"
+                                      : "border-[var(--line)] text-[var(--mut)] hover:border-[var(--blue-l)]/60 hover:bg-white/[0.04]"
+                                }`}
+                              >
+                                {h}
+                              </button>
+                            ))}
+                          </div>
+                          {mensajeError("horario")}
+                        </fieldset>
+                      )}
                     </div>
+
+                    {cantErrores > 0 && (
+                      <p
+                        role="alert"
+                        className="mt-5 flex items-center gap-2 rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-300"
+                      >
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        {cantErrores === 1
+                          ? "Falta completar 1 dato: está marcado en rojo"
+                          : `Faltan completar ${cantErrores} datos: están marcados en rojo`}
+                      </p>
+                    )}
 
                     <button
                       onClick={confirmar}
