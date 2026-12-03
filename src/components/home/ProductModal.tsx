@@ -4,8 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, MessageCircle, ShoppingCart, Check, Star, Truck, Ban, Package, Tag } from "lucide-react";
-import { imagenDeOpciones, type Product } from "@/lib/products";
-import ElegirWhatsApp from "./ElegirWhatsApp";
+import { imagenDeOpciones, linkWhatsApp, type Product } from "@/lib/products";
 import { useCart } from "@/lib/cart-context";
 import { useStock } from "@/lib/stock-context";
 import { controlaStock, esGrupoDeStock, gruposDeStock } from "@/lib/stock-config";
@@ -162,10 +161,7 @@ export default function ProductModal({
     setTimeout(() => setAgregado(false), 2000);
   };
 
-  /* Los mensajes se ARMAN acá y los manda `ElegirWhatsApp`, que es el que
-     sabe a qué número abrir. El texto no cambió al sumar el segundo
-     número: lo único que se movió es quién dispara el `window.open`. */
-
+  /* El mensaje de la consulta: producto, variante, cantidad y subtotal. */
   const mensajeConsulta = !product
     ? ""
     : `Hola! Quiero consultar sobre: ${product.name}${variante ? ` - ${variante}` : ""} — x${cantidad} — $${subtotal.toLocaleString("es-AR")}`;
@@ -267,13 +263,15 @@ export default function ProductModal({
 
               {/* Botones: WhatsApp + Carrito */}
               <div className="space-y-2 border-b border-[var(--line)] px-5 pb-3 pt-4">
-                <ElegirWhatsApp
-                  mensaje={mensajeConsulta}
+                <a
+                  href={linkWhatsApp(mensajeConsulta)}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-sm font-bold text-white transition hover:-translate-y-px hover:brightness-110"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Consultar por WhatsApp
-                </ElegirWhatsApp>
+                </a>
                 <button
                   onClick={agregarAlCarrito}
                   disabled={!puedeAgregar}

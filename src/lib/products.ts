@@ -170,9 +170,9 @@ export const products: Product[] = [
   },
   {
     id: "tec-auriculares",
-    name: "Auriculares inalámbricos con cancelación de ruido",
+    name: "Auriculares inalámbricos",
     description:
-      "Auriculares inalámbricos con cancelación de ruido. Incluyen estuche de carga, cable USB-C y almohadillas de repuesto. Garantía de compra.",
+      "Auriculares inalámbricos. Incluyen estuche de carga, cable USB-C y almohadillas de repuesto. Garantía de compra.",
     image: IMG_AURICULARES,
     price: 17000,
     tramos: [
@@ -311,45 +311,37 @@ export const CATEGORIAS = [
    Configuración de contacto
    ────────────────────────────────────────────── */
 /* ──────────────────────────────────────────────
-   Los dos WhatsApp del negocio
+   El WhatsApp del negocio — UN solo número
 
-   Atienden dos personas. En TODOS los puntos donde se abre WhatsApp el
-   visitante elige a cuál escribir, identificados por nombre.
+   Todos los puntos de contacto (hero, cards, modal, contacto, footer y el
+   checkout) abren este número directo, sin elegir nada.
 
    ⚠️ El link se DERIVA del número, no se escribe a mano: así es imposible
    que el número que se muestra y el que abre el chat queden distintos.
    `549` es el prefijo de Argentina para celulares.
 
-   El ORDEN importa: el primero es el que sale preseleccionado en el
-   checkout. Hoy es Luciana, que era el único número del sitio, así que
-   quien no toca nada termina donde terminaba antes.
+   Historia: hubo un tiempo con dos números y un selector de vendedor
+   (`ElegirWhatsApp`); se sacó al quedar una sola persona atendiendo.
    ────────────────────────────────────────────── */
-export interface Vendedor {
-  nombre: string;
-  /** Como se muestra en pantalla. */
-  whatsapp: string;
-  /** Derivado del anterior. No escribirlo a mano. */
-  whatsappLink: string;
-}
-
-const vendedor = (nombre: string, whatsapp: string): Vendedor => ({
-  nombre,
-  whatsapp,
-  whatsappLink: `https://wa.me/549${whatsapp}`,
-});
+const WHATSAPP = "2615079703";
 
 export const contactConfig = {
-  vendedores: [vendedor("Luciana", "2617085062"), vendedor("Jere", "2615079703")] as Vendedor[],
-  email: "Lucianagargantini0@gmail.com",
-  emailLink: "mailto:Lucianagargantini0@gmail.com",
+  /** Como se muestra en pantalla. */
+  whatsapp: WHATSAPP,
+  /** Derivado del anterior. No escribirlo a mano. */
+  whatsappLink: `https://wa.me/549${WHATSAPP}`,
   shippingNote: "Realizamos envíos a toda Argentina.",
   location: "Mendoza, Argentina",
-  /* Dos cuentas de Instagram — se muestran ambas en Contacto y en el Footer */
-  instagrams: [
-    { user: "Luli.gargantini", url: "https://instagram.com/Luli.gargantini" },
-    { user: "jere.alarcon11", url: "https://instagram.com/jere.alarcon11" },
-  ],
+  /* Una cuenta de Instagram. Va en una lista porque Contacto y el Footer
+     la recorren: sumar otra cuenta es agregar una línea. */
+  instagrams: [{ user: "jere.alarcon11", url: "https://instagram.com/jere.alarcon11" }],
 };
+
+/** Link de WhatsApp con un mensaje ya escrito. Lo usan las consultas (hero,
+ *  card, modal) y la pantalla de "pedido enviado". El pedido del checkout
+ *  arma su link en `confirmar()`, aparte. */
+export const linkWhatsApp = (mensaje: string): string =>
+  `${contactConfig.whatsappLink}?text=${encodeURIComponent(mensaje)}`;
 
 /* ──────────────────────────────────────────────
    Nombre de la tienda (centralizado)

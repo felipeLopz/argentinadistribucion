@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Fish, ShoppingBag, MessageCircle } from "lucide-react";
-import ElegirWhatsApp from "./ElegirWhatsApp";
+import { linkWhatsApp } from "@/lib/products";
 
 const FEATURES = [
   "Envíos a toda Argentina",
@@ -73,13 +73,15 @@ export default function Hero() {
             <ShoppingBag className="h-[18px] w-[18px]" />
             Ver Productos
           </a>
-          <ElegirWhatsApp
-            mensaje="Hola! Quiero consultar por las promos activas."
+          <a
+            href={linkWhatsApp("Hola! Quiero consultar por las promos activas.")}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-[13px] border border-[var(--line)] bg-white/5 px-[30px] py-[15px] text-[15px] font-bold text-white transition duration-300 hover:-translate-y-[3px] hover:bg-white/10"
           >
             <MessageCircle className="h-[18px] w-[18px]" />
             Consultar por promos
-          </ElegirWhatsApp>
+          </a>
         </motion.div>
 
         {/* Features */}

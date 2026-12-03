@@ -1,6 +1,6 @@
 "use client";
 
-import { Fish, Instagram, MessageCircle, Mail, MapPin, Truck, Heart } from "lucide-react";
+import { Fish, Instagram, MessageCircle, MapPin, Truck, Heart } from "lucide-react";
 import { navSections, storeName, contactConfig } from "@/lib/products";
 import { useFiltros } from "@/lib/filtros-context";
 import { CATEGORIAS_VISIBLES, type CategoriaFiltro } from "@/lib/filtros";
@@ -101,26 +101,15 @@ export default function Footer() {
           <div>
             <h4 className="mb-4 text-xs font-bold uppercase tracking-[0.12em] text-[var(--gold)]">Contacto</h4>
             <ul className="space-y-3 text-sm text-[var(--mut)]">
-              {/* Un renglón por persona: el footer es un directorio, así
-                  que los dos números van a la vista con su nombre. */}
-              {contactConfig.vendedores.map((v) => (
-                <li key={v.whatsapp} className="flex items-center gap-2">
-                  <MessageCircle className="h-4 w-4 shrink-0 text-[#37c46f]" />
-                  <a
-                    href={v.whatsappLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="transition-colors hover:text-[var(--ink)]"
-                  >
-                    <span className="font-semibold text-[var(--ink)]">{v.nombre}</span>{" "}
-                    <span className="tabular-nums">{v.whatsapp}</span>
-                  </a>
-                </li>
-              ))}
               <li className="flex items-center gap-2">
-                <Mail className="h-4 w-4 shrink-0 text-[var(--blue-l)]" />
-                <a href={contactConfig.emailLink} className="transition-colors hover:text-[var(--ink)]">
-                  {contactConfig.email}
+                <MessageCircle className="h-4 w-4 shrink-0 text-[#37c46f]" />
+                <a
+                  href={contactConfig.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="tabular-nums transition-colors hover:text-[var(--ink)]"
+                >
+                  {contactConfig.whatsapp}
                 </a>
               </li>
               <li className="flex items-center gap-2">
@@ -138,7 +127,7 @@ export default function Footer() {
               <p>{contactConfig.shippingNote}</p>
             </div>
             <p className="mt-4 text-xs text-[var(--mut)]/70">
-              Tiempos de entrega estimados al consultar por WhatsApp o Email.
+              Tiempos de entrega estimados al consultar por WhatsApp.
             </p>
           </div>
         </div>

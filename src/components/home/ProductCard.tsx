@@ -3,8 +3,7 @@
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { Clock, MessageCircle } from "lucide-react";
-import { type Product } from "@/lib/products";
-import ElegirWhatsApp from "./ElegirWhatsApp";
+import { linkWhatsApp, type Product } from "@/lib/products";
 import { useStock } from "@/lib/stock-context";
 import { controlaStock } from "@/lib/stock-config";
 import SinFoto from "./SinFoto";
@@ -156,20 +155,21 @@ export function ProductCard({
             promo={promo}
           />
         ) : (
-          /* El panel se abre HACIA ARRIBA: este botón es lo último de la
-             card, así que desplegarlo hacia abajo lo dejaría cortado. Y
-             corta la propagación porque la card entera abre el modal. */
-          <div className="mt-auto">
-            <ElegirWhatsApp
-              mensaje={`Hola! Quiero consultar sobre: ${product.name}`}
-              hacia="arriba"
-              detenerPropagacion
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-[14px] font-bold text-white transition hover:-translate-y-px hover:brightness-110"
-            >
-              <MessageCircle className="h-4 w-4" />
-              Consultar
-            </ElegirWhatsApp>
-          </div>
+          /* Corta la propagación: la card entera abre el modal, y sin esto
+             tocar "Consultar" abriría el chat Y el modal a la vez. El
+             teclado también: la card abre el modal con Enter y además le
+             hace preventDefault, que cancelaría el link. */
+          <a
+            href={linkWhatsApp(`Hola! Quiero consultar sobre: ${product.name}`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            className="mt-auto flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#25a35a] text-[14px] font-bold text-white transition hover:-translate-y-px hover:brightness-110"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Consultar
+          </a>
         )}
       </div>
     </motion.div>

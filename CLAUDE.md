@@ -61,7 +61,7 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 
 | Ruta | Para qué sirve |
 |---|---|
-| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig` (incluye **`vendedores`**: los dos WhatsApp, ver sección 9), `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), **`tramos`** (precios por cantidad, ver sección 6), `cartName`, `sinStock`, `badges`, `precioAnterior`. |
+| `src/lib/products.ts` | **Catálogo** (array `products` + interface `Product`), `Categoria`, `categoriasDe()`, **`imagenDeOpciones()`** (la foto según la variante elegida, ver sección 3), `CATEGORIAS` (chips), `navSections` (anclas del navbar), `contactConfig` (el **único WhatsApp**, el Instagram y la ubicación; ver sección 9), **`linkWhatsApp()`**, `storeName`. **Se edita a mano.** Campos opcionales del producto: `image` (la PRINCIPAL; si falta, va el placeholder), **`imagenesPorOpcion`** (una foto por valor de opción), `categoriasExtra` (multi-categoría), **`tramos`** (precios por cantidad, ver sección 6), `cartName`, `sinStock`, `badges`, `precioAnterior`. |
 | `src/lib/tramos.ts` | **Lógica pura de los precios por cantidad**: `Tramo`, `EscalaPrecios`, `normalizarEscala`, `escalaDe` (acá vive la regla de los vapers), `precioDeEscala`, `proximoTramo`, `ahorroPorUnidadDeEscala`, `porcentajeDescuento` y **`conPrecioDeEscala`** (lo único que el carrito sabe de tramos). Sin React ni base. Ver sección 6. |
 | `src/lib/promos.ts` | **Lógica pura de badges y ofertas**: `resolverPromo()`, la cadena de prioridad, el cálculo del ahorro, `UMBRAL_URGENCIA` y `admitePromocion()` (la regla que excluye a los vapers). Ver sección 6. |
 | `src/hooks/use-promocion.ts` | **De dónde salen** los datos promocionales. Hoy, del catálogo. **Es la única costura a cambiar** para editarlos desde el panel. |
@@ -117,12 +117,12 @@ opciones) sigue viviendo a mano en `products.ts`. Auth del panel con `bcryptjs`
 | `SinFoto` | **Placeholder** de los productos sin imagen. 3 tamaños (`sm`/`md`/`lg`) para carrito, card y modal. |
 | `ProductModal` | Vista rápida: opciones, stock, cantidad, tabla de precios por cantidad. |
 | `CartPanel` | Panel lateral del carrito. |
-| `ElegirWhatsApp` | **Popover para elegir a cuál de los dos WhatsApp escribir.** Lo usan el hero, la card y el modal (dos veces). El checkout **NO** lo usa: ver sección 9. |
-| `ContactSection`, `Footer`, `ScrollToTop`, `categories` | Contacto (con los dos números), pie (con links de categoría que activan el chip), botón "volver arriba", e iconos/títulos por categoría. |
+| `ContactSection`, `Footer`, `ScrollToTop`, `categories` | Contacto (3 tarjetas: WhatsApp, Instagram y Envíos), pie (con links de categoría que activan el chip), botón "volver arriba", e iconos/títulos por categoría. |
 
 **Eliminados** (no reintroducir): `ProductGrid.tsx` (una sección por categoría) y
 `SearchEmptyState.tsx` (estado vacío sólo de búsqueda). Los reemplazan `Catalogo`
-y `CatalogoVacio`.
+y `CatalogoVacio`. También `ElegirWhatsApp.tsx`, el selector de vendedor: se fue
+al quedar un solo número (ver sección 9).
 
 ## 3. Diseño
 
@@ -291,8 +291,8 @@ el panel al subir una foto (blur 26, calidad 82).
 - **NO tocar sin cuidado** (es la conversión de la venta):
   - La lógica del carrito → `src/lib/cart-context.tsx`.
   - La **generación del mensaje de WhatsApp del checkout** → función `confirmar()` en
-    `src/app/carrito/page.tsx`. Al sumar el segundo número se tocó **una sola línea**
-    (a qué link abre); el mensaje quedó idéntico. Ver sección 9.
+    `src/app/carrito/page.tsx`. Al sumar el segundo número, y al sacarlo, se tocó
+    **una sola línea** (a qué link abre); el mensaje quedó idéntico. Ver sección 9.
 - **El carrito NO entiende de promos**: badges, ofertas y precio tachado se
   resuelven *antes* y el ítem entra ya armado, con su `price`.
   ⚠️ **La única excepción son los tramos**, y es **aditiva**: el ítem trae
@@ -801,7 +801,7 @@ Se ven **6**: **Vapers está oculta** con `CATEGORIAS_PROXIMAMENTE` (ver secció
 
 | Categoría (`category`) | Chip | # | Productos |
 |---|---|---|---|
-| `tecnologia` | **Tecnología** | 6 | **Parlante Bluetooth portátil** $30.999 · **Auriculares inalámbricos con cancelación de ruido** $17.000 · **Pistola de agua eléctrica recargable** $21.999 · **Cargador completo** $12.999 · **Intercomunicador para casco** $21.999 · **Producto nuevo (a completar)** $1 — **placeholder** (ver abajo) |
+| `tecnologia` | **Tecnología** | 6 | **Parlante Bluetooth portátil** $30.999 · **Auriculares inalámbricos** $17.000 · **Pistola de agua eléctrica recargable** $21.999 · **Cargador completo** $12.999 · **Intercomunicador para casco** $21.999 · **Producto nuevo (a completar)** $1 — **placeholder** (ver abajo) |
 | `vapers` | *(oculta, sin chip)* | 1 | **Vaper Recargable** $20.000 — datos **provisorios**, **sin foto** (ver abajo) |
 
 El chip de Tecnología (6) **coincide** con "Ver todo" (6): no hay multi-categoría
@@ -881,6 +881,10 @@ conviene una foto mejor.
 
 ⚠️ **El cargador NO lleva los watts**: el proveedor dice 35W pero la caja de la foto
 dice 20W. No publicar ningún número hasta que el cliente lo confirme.
+
+⚠️ **Los auriculares NO tienen cancelación de ruido.** El nombre original lo decía
+y se corrigió a pedido: hoy son **"Auriculares inalámbricos"**, con estuche de carga,
+cable USB-C, almohadillas de repuesto y garantía. No volver a agregarlo.
 
 ### ⚠️ El vaper: datos provisorios y TESTIGO de la regla legal
 
@@ -1038,8 +1042,32 @@ tengan fila van a salir "Agotado" (ver Pendientes).
   5, opciones habilitadas (con un producto falso de dos grupos en una página
   temporal, ya borrada), "Sumando 2 más pagás $29.500 c/u" en `/carrito`; y la
   prueba de prenderlo en `true` (vuelve todo) y dejarlo en `false`.
+- **Un solo WhatsApp, sin selector de vendedor** (ver sección 9): fuera el número,
+  el Instagram y el email de Luciana; borrado `ElegirWhatsApp`; hero, card, modal,
+  checkout y "pedido enviado" abren directo el único número. Verificado: el mensaje
+  del pedido idéntico a la referencia en tres pedidos (sólo cambia el número), cero
+  rastros en el código y en la página renderizada, y Contacto a 375, 768 y 1280.
+  De paso, los auriculares perdieron el "con cancelación de ruido" que no tenían.
 
 **Pendiente** ⏳
+
+- [ ] **Opciones de envío en el checkout** — *plan aprobado, a medio hacer*. Hecha
+  la parte de contactos (un solo WhatsApp); falta el formulario. Lo aprobado:
+  - Tres opciones, **apiladas en mobile**: **Retirar** (sin dirección, con horario),
+    **Envío local (Mendoza)** (como hoy: su mensaje tiene que quedar **idéntico**) y
+    **Envío a otra provincia** por Andreani (sin horario), con 8 campos
+    obligatorios: nombre y apellido, DNI, celular, mail, sucursal de Andreani,
+    provincia (**Mendoza incluida**, por el interior mendocino), localidad y código
+    postal. Nombre, teléfono y email se comparten entre opciones.
+  - Bajo "otra provincia": "El costo del envío se cotiza según tu ubicación y se
+    coordina por WhatsApp", y un link al buscador de sucursales de Andreani.
+  - Aviso de a dónde van los datos (por WhatsApp al vendedor; la página no los guarda).
+  - El armado del mensaje **se extrae a una función pura** en `src/lib/pedido.ts`
+    (decisión del usuario): al hacerlo, actualizar la regla "No reestructurar
+    `confirmar()`" de la sección 9 explicando por qué cambió. Para comparar, la
+    referencia se regenera desde git: el armado actual copiado tal cual del
+    commit anterior a la extracción, contra la función nueva, con los mismos
+    pedidos de prueba.
 
 - [ ] **Cargar el stock de los productos nuevos desde el panel.** ⏸️ **CONGELADO
   mientras el stock esté apagado** (ver "El stock está APAGADO" arriba): hoy la web
@@ -1206,66 +1234,63 @@ AS (VALUES ...)` con esos pares.
 - **Los productos con `sinStock` no aparecen en el panel** (no tienen casilleros) y las
   escrituras sobre ellos se rechazan. Es a propósito: están siempre disponibles.
 
-## 9. Los dos WhatsApp
+## 9. El WhatsApp (un solo número)
 
-Atienden **dos personas**, y en **todos** los puntos donde se abre WhatsApp el
-visitante elige a cuál escribirle, identificados por nombre.
+Atiende **una sola persona** y todos los puntos de contacto abren el mismo número,
+directo, sin elegir nada.
 
-| Persona | Número | Link |
-|---|---|---|
-| **Luciana** | 2617085062 | `https://wa.me/5492617085062` |
-| **Jere** | 2615079703 | `https://wa.me/5492615079703` |
+| Número | Link |
+|---|---|
+| 2615079703 | `https://wa.me/5492615079703` |
 
-**Viven en un solo lugar**: `contactConfig.vendedores`, en `products.ts`. Ningún
+**Vive en un solo lugar**: `contactConfig.whatsapp`, en `products.ts`. Ningún
 componente escribe un número a mano.
 
-⚠️ **El link se DERIVA del número** con la función `vendedor()`, no se escribe
-aparte. Así es imposible que el número que se muestra y el que abre el chat queden
-distintos — que es el error más caro posible acá, porque no falla: manda al cliente
-a un chat equivocado sin que nadie se entere.
+⚠️ **El link se DERIVA del número** (`contactConfig.whatsappLink` sale de la misma
+constante), no se escribe aparte. Así es imposible que el número que se muestra y
+el que abre el chat queden distintos — que es el error más caro posible acá,
+porque no falla: manda al cliente a un chat equivocado sin que nadie se entere.
 
-⚠️ **El ORDEN importa**: `vendedores[0]` es el que sale **preseleccionado en el
-checkout**. Hoy es Luciana, que era el único número del sitio. Si algún día se dan
-vuelta, cambia a dónde van los pedidos de quien no toca el selector.
+**`linkWhatsApp(mensaje)`** (`products.ts`) arma el link con un mensaje ya escrito.
+Lo usan el hero, la card, el modal y la pantalla de "pedido enviado". El pedido del
+checkout arma el suyo en `confirmar()`, aparte.
 
-**Cómo se elige, según el lugar**
-
-| Dónde | Cómo |
+| Dónde | Qué abre |
 |---|---|
-| Hero ("Consultar por promos") | popover `ElegirWhatsApp` |
-| Card ("Consultar") | popover, **hacia arriba** |
-| Modal ("Consultar por WhatsApp") | popover |
-| Modal (aviso de tope del pack) | popover, **hacia arriba** |
-| **Checkout ("Confirmar compra")** | **selector inline, preseleccionado** |
-| Pantalla de "pedido enviado" | hereda el elegido en el checkout |
-| Contacto y Footer | los dos números listados, sin elegir nada |
+| Hero ("Consultar por promos") | link directo, mensaje fijo |
+| Card ("Consultar", sólo productos sin precio) | link directo; corta el click **y el teclado** para no abrir el modal |
+| Modal ("Consultar por WhatsApp") | link directo con producto, cantidad y subtotal |
+| Checkout ("Confirmar compra") | `window.open` con el pedido armado |
+| Pantalla de "pedido enviado" | link directo, mensaje fijo |
+| Contacto y Footer | el número a la vista |
 
-**Por qué dos mecanismos y no uno solo**
+Las consultas son **links de verdad** (`<a target="_blank">`), no botones con
+`window.open`: se pueden abrir con click largo y funcionan igual.
 
-- En las **consultas** el botón convive con otros CTA (Ver productos, Agregar al
-  carrito). Duplicarlo sumaría un tercer y cuarto botón compitiendo por la atención.
-  El popover mantiene **un solo botón** y muestra los nombres recién al tocarlo.
-- En el **checkout** eso sería exactamente lo que no hay que hacer: un toque más
-  justo cuando se cierra la venta. Ahí la elección va **inline y ya respondida**, con
-  el mismo estilo de chips que "Horario", así se lee como un campo más del formulario
-  y no como un paso nuevo. **Sigue siendo un solo click para terminar**, y quien no
-  toca nada termina en el mismo número de siempre.
+> **Historia**: hubo dos números (Luciana y Jere) y un selector de vendedor
+> (`ElegirWhatsApp`, un popover en las consultas y chips en el checkout). En
+> diciembre de 2026 quedó una sola persona y se sacó todo: el selector, el número,
+> el Instagram y el email de Luciana. **No había otro email, así que la tarjeta de
+> Email de Contacto y el renglón del Footer desaparecieron.** Contacto quedó en 3
+> tarjetas (WhatsApp, Instagram, Envíos).
 
-### ⚠️ El mensaje del pedido NO cambió: sólo cambia a quién se le manda
+### ⚠️ El mensaje del pedido NO cambió: sólo cambió a quién se le manda
 
-En `confirmar()` lo único que se tocó es el link del `window.open`. El array que arma
-el mensaje quedó **idéntico carácter por carácter** (27 líneas, 882 caracteres). Se
-verificó ejecutando la versión vieja y la nueva con el mismo pedido: **mismo SHA-256,
-637 bytes**, y las dos URLs finales difieren **sólo** en el número.
+Al sumar el segundo número y al volver a sacarlo, en `confirmar()` sólo se tocó el
+link del `window.open`. El código que arma el mensaje quedó **idéntico** (27
+líneas, mismo SHA-256). Se verificó además por el camino real, atrapando el
+`window.open` en el navegador con tres pedidos de prueba (envío sin email, retiro
+con tres productos, y uno con variante y caracteres que hay que codificar): **mismo
+SHA-256 del texto y de la query codificada**, y las URLs difieren sólo en el número.
 
-**No reestructurar `confirmar()` para "acomodar" el vendedor.** El destinatario es un
-dato de una línea; el mensaje es lo que nunca falló.
+**No reestructurar `confirmar()` para "acomodar" el destinatario.** El destinatario
+es un dato de una línea; el mensaje es lo que nunca falló.
 
-⚠️ **La elección NO se recuerda entre secciones**, a propósito. Consultar a Jere
-desde el hero no cambia el default del checkout. Guardar esa preferencia obligaría a
-un contexto nuevo o a `localStorage`, y leerlo en el primer render rompería la
-hidratación — el mismo problema que ya está documentado para los filtros (sección 5).
-Si alguna vez molesta, es una decisión aparte y hay que resolver la hidratación.
+⚠️ **Los renglones en blanco del mensaje NUNCA llegan a WhatsApp.** El array tiene
+renglones vacíos para separar bloques, pero termina en `.filter(Boolean)`, que los
+borra junto con los opcionales vacíos (el email). El pedido llega como un bloque
+corrido. Es así desde siempre y se deja así: cambiarlo cambia el mensaje. Para
+separar bloques visualmente sirve la línea `━━━━`, que el filtro no borra.
 
 ## 10. Cómo correr el proyecto
 

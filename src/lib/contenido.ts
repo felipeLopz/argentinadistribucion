@@ -31,9 +31,9 @@ import type { Tramo } from "./tramos";
    Topes de cordura para lo que llega por la API. No son reglas de negocio:
    están para que un payload absurdo no entre a la base. */
 
-/** Largo máximo de un título. El más largo del catálogo tiene 49
- *  ("Auriculares inalámbricos con cancelación de ruido"), y arriba de ~80
- *  la card lo corta feo. */
+/** Largo máximo de un título. El más largo del catálogo tiene 36
+ *  ("Pistola de agua eléctrica recargable"), y arriba de ~80 la card lo
+ *  corta feo. */
 export const LARGO_MAX_NOMBRE = 80;
 
 /** Largo máximo de una descripción. Las del catálogo rondan los 200. */
